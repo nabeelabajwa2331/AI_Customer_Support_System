@@ -35,6 +35,8 @@ model User {
   refreshTokens      RefreshToken[]
   knowledgeDocuments KnowledgeDocument[]
   chatLogs           ChatLog[]
+  orders             Order[]
+  refunds            Refund[]
 
   @@index([role])
   @@map("users")
@@ -77,19 +79,89 @@ model KnowledgeDocument {
 }
 
 model DocumentChunk {
-  id         String   @id @default(uuid()) @db.Uuid
-  documentId String   @map("document_id") @db.Uuid
-  chunkIndex Int      @map("chunk_index")
-  content    String   @db.Text
-  tokenCount Int?     @map("token_count")
+  id         String                      @id @default(uuid()) @db.Uuid
+  documentId String                      @map("document_id") @db.Uuid
+  chunkIndex Int                         @map("chunk_index")
+  content    String                      @db.Text
+  tokenCount Int?                        @map("token_count")
   metadata   Json?
   embedding  Unsupported("vector(768)")?
-  createdAt  DateTime @default(now()) @map("created_at")
+  createdAt  DateTime                    @default(now()) @map("created_at")
 
   document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@unique([documentId, chunkIndex])
   @@map("document_chunks")
+}
+
+// ---------------------------------------------------------------------------
+// Customer account data the assistant may investigate. Every read goes through
+// server/src/investigation/account.tools.ts, which always scopes by the
+// authenticated user's id, so one customer can never see another's records.
+// ---------------------------------------------------------------------------
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PAID
+}
+
+model Order {
+  id             String      @id @default(uuid()) @db.Uuid
+  // Customer-facing reference, e.g. "ORD-10234".
+  orderNumber    String      @unique @map("order_number") @db.VarChar(40)
+  userId         String      @map("user_id") @db.Uuid
+  status         OrderStatus @default(PENDING)
+  // [{ name, quantity, unitPriceCents }]
+  items          Json
+  totalCents     Int         @map("total_cents")
+  currency       String      @default("USD") @db.Char(3)
+  trackingNumber String?     @map("tracking_number") @db.VarChar(80)
+  placedAt       DateTime    @map("placed_at")
+  shippedAt      DateTime?   @map("shipped_at")
+  deliveredAt    DateTime?   @map("delivered_at")
+  cancelledAt    DateTime?   @map("cancelled_at")
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refunds Refund[]
+
+  @@index([userId, placedAt])
+  @@map("orders")
+}
+
+model Refund {
+  id           String       @id @default(uuid()) @db.Uuid
+  orderId      String       @map("order_id") @db.Uuid
+  // Denormalised owner so ownership checks never depend on a join.
+  userId       String       @map("user_id") @db.Uuid
+  status       RefundStatus @default(REQUESTED)
+  amountCents  Int          @map("amount_cents")
+  reason       String?      @db.VarChar(500)
+  // Customer-visible explanation for a rejection.
+  decisionNote String?      @map("decision_note") @db.VarChar(500)
+  requestedAt  DateTime     @map("requested_at")
+  decidedAt    DateTime?    @map("decided_at")
+  paidAt       DateTime?    @map("paid_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([orderId])
+  @@map("refunds")
 }
 
 // How a chat question was handled; drives the staff analytics.
@@ -103,18 +175,20 @@ enum ChatOutcome {
 
 // One row per question asked in the assistant, for staff analytics.
 model ChatLog {
-  id            String      @id @default(uuid()) @db.Uuid
+  id             String      @id @default(uuid()) @db.Uuid
   // Kept when the account is deleted (set to null) so totals stay correct.
-  userId        String?     @map("user_id") @db.Uuid
-  question      String      @db.Text
-  answer        String?     @db.Text
-  outcome       ChatOutcome
-  sourceCount   Int         @default(0) @map("source_count")
-  topSimilarity Float?      @map("top_similarity")
+  userId         String?     @map("user_id") @db.Uuid
+  question       String      @db.Text
+  answer         String?     @db.Text
+  outcome        ChatOutcome
+  sourceCount    Int         @default(0) @map("source_count")
+  topSimilarity  Float?      @map("top_similarity")
   // Documents cited by the answer (no foreign key: documents may be deleted later).
-  documentIds   String[]    @default([]) @map("document_ids") @db.Uuid
-  latencyMs     Int         @map("latency_ms")
-  createdAt     DateTime    @default(now()) @map("created_at")
+  documentIds    String[]    @default([]) @map("document_ids") @db.Uuid
+  // Investigation steps that ran for this question (e.g. "order_lookup").
+  investigations String[]    @default([])
+  latencyMs      Int         @map("latency_ms")
+  createdAt      DateTime    @default(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 

@@ -31,6 +31,11 @@ function PrivacyContent() {
           answer took are recorded so staff can see which questions the documents do not cover yet.
         </li>
         <li>
+          <strong>Orders and refunds:</strong> the orders on your account, with their items, totals, dates, tracking
+          numbers and any refund requests and decisions. When you ask about your own orders or refunds, the assistant
+          reads these records, and which kinds of records it checked are recorded with your question.
+        </li>
+        <li>
           <strong>Sign-in sessions:</strong> a session token is stored in your browser so you stay signed in. It is
           revoked when you sign out.
         </li>
@@ -39,7 +44,8 @@ function PrivacyContent() {
       <h2>How the information is used</h2>
       <ul>
         <li>To let you sign in and to show you the pages your role allows.</li>
-        <li>To answer your questions from the uploaded support documents.</li>
+        <li>To answer your questions from the uploaded support documents and, for questions about your own orders or
+          refunds, from your order records.</li>
         <li>To help staff improve those documents, using the question history.</li>
       </ul>
       <p>We do not sell your information or use it for advertising.</p>
@@ -47,7 +53,8 @@ function PrivacyContent() {
       <h2>Services that process your information</h2>
       <ul>
         <li>
-          <strong>Groq</strong> generates answers. Your question and the relevant document passages are sent to it.
+          <strong>Groq</strong> generates answers. Your question and the relevant document passages are sent to it,
+          and, when you ask about your own orders or refunds, the details of those orders and refunds.
         </li>
         <li>
           <strong>Google Gemini</strong> converts questions and documents into search vectors. Your question text is
@@ -65,7 +72,8 @@ function PrivacyContent() {
       <h2>Who can see your information</h2>
       <p>
         Administrators can see account details and the question history. Support agents can see the question
-        history and the documents. Customers can see only their own account.
+        history and the documents. Customers can see only their own account, and the assistant only ever reads the
+        orders and refunds of the customer who is asking.
       </p>
 
       <h2>Keeping and deleting information</h2>
@@ -96,7 +104,8 @@ function TermsContent() {
       <p>
         Support Desk answers customer questions using documents uploaded by its administrators. Answers are generated
         automatically by an AI model and can be incomplete or wrong. Where an answer matters, confirm it with the
-        support team. The assistant cannot place, change or cancel orders, issue refunds or access accounts.
+        support team. The assistant can read your own orders and refunds to answer your questions, but it cannot
+        place, change or cancel orders, issue refunds or change your account.
       </p>
 
       <h2>Your account</h2>

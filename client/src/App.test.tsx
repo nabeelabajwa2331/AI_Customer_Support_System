@@ -83,7 +83,7 @@ describe('landing page', () => {
     mockBackend(null);
     renderAt('/');
 
-    const question = screen.getByRole('button', { name: /Can the assistant process refunds/ });
+    const question = screen.getByRole('button', { name: /Can the assistant look up orders/ });
     expect(question).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(question);
     expect(question).toHaveAttribute('aria-expanded', 'true');

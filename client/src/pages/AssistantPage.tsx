@@ -1,4 +1,4 @@
-import { Bot, Check, Copy, FileText, Plus, SendHorizontal, Sparkles } from 'lucide-react';
+import { AlertTriangle, Bot, Check, Copy, FileText, Plus, SearchCheck, SearchX, SendHorizontal, Sparkles } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 
@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Avatar } from '../components/Avatar';
 import { ApiError, api } from '../lib/api';
 import { formatPercent } from '../lib/format';
-import type { ChatSource } from '../types/api';
+import type { ChatSource, InvestigationFinding } from '../types/api';
 
 interface Message {
   id: string;
@@ -14,7 +14,10 @@ interface Message {
   text: string;
   at: string;
   sources?: ChatSource[];
+  findings?: InvestigationFinding[];
 }
+
+const FINDING_ICONS = { found: SearchCheck, not_found: SearchX, unavailable: AlertTriangle } as const;
 
 // A cold model can take ~45s on CPU; the backend allows 120s.
 const SLOW_NOTICE_MS = 8_000;
@@ -22,10 +25,10 @@ const MAX_QUESTION_LENGTH = 2_000;
 export const CHAT_STORAGE_PREFIX = 'support.chat.';
 
 const SUGGESTIONS = [
+  'Where is my order?',
+  'What is the status of my refund?',
   'What is your refund policy?',
-  'How long does an approved refund take?',
-  'What do I need to request a refund?',
-  'Can I get a refund 10 days after purchase?',
+  'Can I still return my last order?',
 ];
 
 function loadMessages(key: string): Message[] {
@@ -145,7 +148,7 @@ export function AssistantPage() {
 
     try {
       const result = await api.askQuestion(question, controller.current.signal);
-      push({ role: 'assistant', text: result.answer, sources: result.sources });
+      push({ role: 'assistant', text: result.answer, sources: result.sources, findings: result.findings });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       push({ role: 'error', text: errorText(error) });
@@ -181,7 +184,7 @@ export function AssistantPage() {
           </span>
           <div>
             <h1>AI Assistant</h1>
-            <p>Answers come only from the knowledge base, with sources.</p>
+            <p>Answers come from the knowledge base and your own order records, with sources.</p>
           </div>
         </div>
         {messages.length > 0 ? (
@@ -201,8 +204,8 @@ export function AssistantPage() {
               <h2>How can we help{user ? `, ${user.name.split(' ')[0]}` : ''}?</h2>
               <p>
                 {isStaff
-                  ? 'Test how the assistant answers customers from the documents in the knowledge base.'
-                  : 'Ask about refunds, orders or our policies. Every answer is based on our published documents.'}
+                  ? 'Test how the assistant answers customers. Order questions use the orders on your own account.'
+                  : 'Ask about your orders, refunds or our policies. Answers are based on your order records and our published documents.'}
               </p>
               <div className="suggestions">
                 {SUGGESTIONS.map((suggestion) => (
@@ -211,7 +214,9 @@ export function AssistantPage() {
                   </button>
                 ))}
               </div>
-              <p className="chat-welcome-note">The assistant can't look up orders or process refunds.</p>
+              <p className="chat-welcome-note">
+                The assistant can check your own orders and refunds, but it can't change them or issue refunds.
+              </p>
             </div>
           ) : null}
 
@@ -227,6 +232,20 @@ export function AssistantPage() {
               <div className="message-content">
                 <div className="message-body">
                   <RichText text={message.text} />
+                  {message.findings && message.findings.length > 0 ? (
+                    <div className="sources">
+                      <span className="sources-label">Checked</span>
+                      {message.findings.map((finding, index) => {
+                        const Icon = FINDING_ICONS[finding.status];
+                        return (
+                          <span key={`${finding.step}-${index}`} className={`finding-chip is-${finding.status}`}>
+                            <Icon size={13} aria-hidden="true" />
+                            {finding.label}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                   {message.sources && message.sources.length > 0 ? (
                     <div className="sources">
                       <span className="sources-label">Sources</span>
@@ -280,7 +299,7 @@ export function AssistantPage() {
               ref={inputRef}
               id="question"
               rows={1}
-              placeholder="Ask a question about orders, refunds or policies..."
+              placeholder="Ask about your orders, refunds or our policies..."
               value={draft}
               maxLength={MAX_QUESTION_LENGTH}
               onChange={(e) => setDraft(e.target.value)}

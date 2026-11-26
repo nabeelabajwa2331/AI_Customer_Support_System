@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildDurationChecks } from '../src/ai/duration-check.js';
+import { buildDurationChecks, buildElapsedDayChecks, daysAgo } from '../src/ai/duration-check.js';
 
 const POLICY =
   'Customers may request a refund within 14 calendar days of purchase. Approved refunds are processed within 5 business days.';
@@ -42,5 +42,36 @@ describe('buildDurationChecks', () => {
 
   it('ignores unrelated numbers such as order numbers', () => {
     expect(buildDurationChecks('Can you process order 12345?', POLICY)).toEqual([]);
+  });
+});
+
+describe('buildElapsedDayChecks', () => {
+  it('compares elapsed days from records with calendar-day limits only', () => {
+    expect(
+      buildElapsedDayChecks(
+        [
+          { label: 'Order ORD-1001 was placed', days: 9 },
+          { label: 'Order ORD-1002 was placed', days: 14 },
+          { label: 'Order ORD-1003 was placed', days: 17 },
+        ],
+        POLICY,
+      ),
+    ).toEqual([
+      'Order ORD-1001 was placed 9 days ago, which is within 14 calendar days.',
+      'Order ORD-1002 was placed 14 days ago, which is within 14 calendar days.',
+      'Order ORD-1003 was placed 17 days ago, which is more than 14 calendar days.',
+    ]);
+  });
+
+  it('returns nothing without a calendar-day limit in the evidence', () => {
+    expect(
+      buildElapsedDayChecks([{ label: 'Order X was placed', days: 3 }], 'Refunds take 5 business days.'),
+    ).toEqual([]);
+  });
+
+  it('words today and one day naturally', () => {
+    expect(daysAgo(0)).toBe('today');
+    expect(daysAgo(1)).toBe('1 day ago');
+    expect(daysAgo(2)).toBe('2 days ago');
   });
 });

@@ -8,9 +8,12 @@
  */
 export const NOT_SPECIFIED_PHRASE = 'The available policy does not specify this.';
 
-/** Fixed opening for action requests; the assistant has no order or refund tools. */
+/**
+ * Fixed opening for action requests. The assistant can read the customer's own
+ * orders and refunds but cannot change anything.
+ */
 export const ACTION_UNAVAILABLE_PHRASE =
-  "I'm not able to do that, because I can't access orders, refunds, or accounts.";
+  "I'm not able to make changes to orders, refunds, or accounts myself.";
 
 /** Used when validation leaves nothing customer-facing (e.g. a bare label). */
 export const NOT_SPECIFIED_FALLBACK_ANSWER = `${NOT_SPECIFIED_PHRASE} Please contact support for clarification.`;

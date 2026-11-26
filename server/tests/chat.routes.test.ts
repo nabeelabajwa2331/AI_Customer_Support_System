@@ -8,7 +8,9 @@ const { answerCustomerQuestionMock, verifyAccessTokenMock, findUniqueMock } = vi
 
   return {
     answerCustomerQuestionMock: vi.fn(
-      async (..._args: unknown[]): Promise<{ answer: string; sources: unknown[] }> => ({
+      async (
+        ..._args: unknown[]
+      ): Promise<{ answer: string; sources: unknown[]; findings?: unknown[] }> => ({
         answer: '',
         sources: [],
       }),
@@ -129,10 +131,30 @@ describe('POST /api/chat', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true, answer, sources });
-      expect(answerCustomerQuestionMock).toHaveBeenCalledWith('How do refunds work?');
+      expect(answerCustomerQuestionMock).toHaveBeenCalledWith('How do refunds work?', {
+        userId: 'user-1',
+      });
       expect(JSON.stringify(res.body)).not.toContain('embedding');
     },
   );
+
+  it('scopes account lookups to the token user, ignoring any user id in the body', async () => {
+    const res = await ask({ question: 'Where is my order?', userId: 'someone-else' });
+
+    expect(res.status).toBe(200);
+    expect(answerCustomerQuestionMock).toHaveBeenCalledWith('Where is my order?', {
+      userId: 'user-1',
+    });
+  });
+
+  it('returns investigation findings to the client', async () => {
+    const findings = [{ step: 'recent_orders', status: 'found', label: 'Checked your most recent order' }];
+    answerCustomerQuestionMock.mockResolvedValue({ answer: 'It shipped.', sources: [], findings });
+
+    const res = await ask({ question: 'Where is my order?' });
+
+    expect(res.body).toEqual({ success: true, answer: 'It shipped.', sources: [], findings });
+  });
 
   it('rejects unauthenticated requests', async () => {
     const res = await request(app).post('/api/chat').send({ question: 'How do refunds work?' });
@@ -208,6 +230,26 @@ describe('chat logging', () => {
       documentIds: ['document-1'],
     });
     expect(data.latencyMs).toEqual(expect.any(Number));
+  });
+
+  it('records which investigations ran, and an account-only answer as ANSWERED', async () => {
+    answerCustomerQuestionMock.mockResolvedValue({
+      answer: 'Your order shipped yesterday.',
+      sources: [],
+      findings: [
+        { step: 'order_lookup', status: 'found', label: 'Checked order ORD-1' },
+        { step: 'order_lookup', status: 'not_found', label: 'Order ORD-2 not found on your account' },
+      ],
+    });
+
+    await ask({ question: 'Where are ORD-1 and ORD-2?' });
+
+    const data = (chatLogCreateMock.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+    expect(data).toMatchObject({
+      outcome: 'ANSWERED',
+      sourceCount: 0,
+      investigations: ['order_lookup'],
+    });
   });
 
   it('records a failed request as FAILED and still returns the error', async () => {

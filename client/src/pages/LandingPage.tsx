@@ -44,8 +44,8 @@ const DEMO = [
     source: 'refund-policy.pdf',
   },
   {
-    question: 'Can you process my refund right now?',
-    answer: "I'm not able to do that — I can't access orders. Approved refunds are processed within 5 business days.",
+    question: 'Can I still return order ORD-48213?',
+    answer: 'Yes. ORD-48213 was placed 9 days ago, which is within the 14-day refund window. No refund has been requested yet.',
     source: 'refund-policy.pdf',
   },
   {
@@ -156,7 +156,7 @@ const FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: ShieldCheck,
     title: 'Grounded answers',
-    text: 'Every reply is built only from passages in your own documents — never from general web knowledge.',
+    text: 'Every reply is built only from your own documents and the customer’s own order records — never from general web knowledge.',
   },
   {
     icon: FileText,
@@ -204,8 +204,8 @@ const FAQ = [
     a: 'The assistant says the policy does not cover it and suggests contacting support. It is instructed never to fill gaps with typical store policies or guesses.',
   },
   {
-    q: 'Can the assistant process refunds or look up orders?',
-    a: 'No. It has no access to orders or accounts, and it tells customers so instead of pretending.',
+    q: 'Can the assistant look up orders or process refunds?',
+    a: 'It can read the signed-in customer’s own orders and refunds — status, dates, tracking and refund decisions — and check them against your policies. It can never see another customer’s records, and it cannot change anything: it does not issue refunds or cancel orders.',
   },
   {
     q: 'Which file types can I upload?',

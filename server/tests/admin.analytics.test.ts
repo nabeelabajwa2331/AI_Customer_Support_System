@@ -56,6 +56,13 @@ describe('classifyOutcome', () => {
     expect(classifyOutcome(NOT_SPECIFIED_FALLBACK_ANSWER, 1)).toBe('NOT_SPECIFIED');
     expect(classifyOutcome('Refunds take 5 business days.', 1)).toBe('ANSWERED');
   });
+
+  it('treats an answer from account records as evidence-based', () => {
+    expect(classifyOutcome('Your order shipped.', 0, 1)).toBe('ANSWERED');
+    expect(classifyOutcome(`${ACTION_UNAVAILABLE_PHRASE} Contact support.`, 0, 1)).toBe(
+      'ACTION_UNAVAILABLE',
+    );
+  });
 });
 
 describe('getChatAnalytics', () => {

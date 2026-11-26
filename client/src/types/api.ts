@@ -35,9 +35,18 @@ export interface ChatSource {
   };
 }
 
+/** One check the assistant made in the customer's own records. */
+export interface InvestigationFinding {
+  step: 'order_lookup' | 'recent_orders' | 'account_summary';
+  status: 'found' | 'not_found' | 'unavailable';
+  label: string;
+}
+
 export interface ChatAnswer {
   answer: string;
   sources: ChatSource[];
+  /** Absent from older servers. */
+  findings?: InvestigationFinding[];
 }
 
 export type DocumentStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';

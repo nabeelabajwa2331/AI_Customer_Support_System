@@ -8,13 +8,21 @@ interface LoggedSource {
   similarity: number;
 }
 
+interface LoggedFinding {
+  step: string;
+}
+
 /**
  * Classifies an answer from the facts the chat pipeline already guarantees:
- * no sources means the relevance gate rejected everything, and the fixed
- * phrases mark action requests and unanswered questions.
+ * no sources and no account lookup means the relevance gate answered without
+ * the model, and the fixed phrases mark action requests and unanswered questions.
  */
-export function classifyOutcome(answer: string, sourceCount: number): ChatOutcome {
-  if (sourceCount === 0) return 'NO_EVIDENCE';
+export function classifyOutcome(
+  answer: string,
+  sourceCount: number,
+  investigationCount = 0,
+): ChatOutcome {
+  if (sourceCount === 0 && investigationCount === 0) return 'NO_EVIDENCE';
   if (answer.startsWith(ACTION_UNAVAILABLE_PHRASE)) return 'ACTION_UNAVAILABLE';
   if (answer.includes(NOT_SPECIFIED_PHRASE)) return 'NOT_SPECIFIED';
   return 'ANSWERED';
@@ -25,7 +33,7 @@ export interface ChatLogInput {
   question: string;
   latencyMs: number;
   /** Omitted when the request failed. */
-  result?: { answer: string; sources: LoggedSource[] };
+  result?: { answer: string; sources: LoggedSource[]; findings?: LoggedFinding[] };
 }
 
 /**
@@ -34,6 +42,7 @@ export interface ChatLogInput {
  */
 export async function recordChat(input: ChatLogInput): Promise<void> {
   const sources = input.result?.sources ?? [];
+  const investigations = [...new Set((input.result?.findings ?? []).map((f) => f.step))];
 
   try {
     await prisma.chatLog.create({
@@ -41,10 +50,13 @@ export async function recordChat(input: ChatLogInput): Promise<void> {
         userId: input.userId,
         question: input.question,
         answer: input.result?.answer ?? null,
-        outcome: input.result ? classifyOutcome(input.result.answer, sources.length) : 'FAILED',
+        outcome: input.result
+          ? classifyOutcome(input.result.answer, sources.length, investigations.length)
+          : 'FAILED',
         sourceCount: sources.length,
         topSimilarity: sources.length > 0 ? Math.max(...sources.map((s) => s.similarity)) : null,
         documentIds: [...new Set(sources.map((s) => s.documentId))],
+        investigations,
         latencyMs: Math.max(0, Math.round(input.latencyMs)),
       },
     });

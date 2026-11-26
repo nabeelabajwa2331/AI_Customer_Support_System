@@ -10,7 +10,9 @@ import { recordChat } from '../services/chat-log.service.js';
 export const chatRouter = Router();
 
 // The knowledge base is global, so every authenticated role may ask questions.
-// Every question is logged (outcome, sources, latency) for staff analytics.
+// Account lookups use only the authenticated user's id (never request input),
+// so a customer can only ever be shown their own records.
+// Every question is logged (outcome, sources, investigations, latency) for staff analytics.
 chatRouter.post(
   '/',
   authenticate,
@@ -23,7 +25,7 @@ chatRouter.post(
 
     let result: Awaited<ReturnType<typeof answerCustomerQuestion>>;
     try {
-      result = await answerCustomerQuestion(question);
+      result = await answerCustomerQuestion(question, { userId });
     } catch (error) {
       await recordChat({ userId, question, latencyMs: performance.now() - started });
       throw error;

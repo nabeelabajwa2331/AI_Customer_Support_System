@@ -91,6 +91,36 @@ function parsePolicyLimits(evidence: string): Limit[] {
   });
 }
 
+/** A whole number of calendar days that has elapsed, measured from a record. */
+export interface ElapsedDays {
+  /** Sentence subject, e.g. "Order ORD-10234 was placed". */
+  label: string;
+  days: number;
+}
+
+export function daysAgo(days: number): string {
+  if (days <= 0) return 'today';
+  return days === 1 ? '1 day ago' : `${days} days ago`;
+}
+
+/**
+ * Compares elapsed days from the customer's records (e.g. days since an order
+ * was placed) with calendar-day limits in the policy evidence, e.g. "Order
+ * ORD-10234 was placed 17 days ago, which is more than 14 calendar days."
+ * Business-day limits are skipped: elapsed calendar days cannot be compared
+ * with them without a holiday calendar.
+ */
+export function buildElapsedDayChecks(elapsed: ElapsedDays[], evidence: string): string[] {
+  const limits = parsePolicyLimits(evidence).filter((limit) => limit.unit === 'calendar');
+
+  return elapsed.flatMap(({ label, days }) =>
+    limits.map(
+      (limit) =>
+        `${label} ${daysAgo(days)}, which is ${days <= limit.days ? 'within' : 'more than'} ${limit.text}.`,
+    ),
+  );
+}
+
 /**
  * Returns plain-language comparisons between durations in the question and
  * "within N days" limits in the evidence, e.g. "10 days is within 14 calendar
