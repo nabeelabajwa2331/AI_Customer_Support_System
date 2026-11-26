@@ -27,6 +27,35 @@ npm run seed-demo-orders -- customer@example.com            # add 5 demo orders
 npm run seed-demo-orders -- customer@example.com --replace  # replace that user's orders
 ```
 
+## Human escalation
+
+The assistant hands a conversation to a person in three ways:
+
+| When | What happens |
+|---|---|
+| Security, safety, payment-dispute or legal wording ("someone logged into my account", "it caught fire", "charged twice", "my lawyer") | A ticket opens automatically (urgent or high priority). The model is **not** called, and the customer gets a fixed reply. |
+| The customer asks for a person ("talk to a human") | A ticket opens automatically with normal priority. |
+| The assistant could not answer or act, or could not reach the account system | The answer offers a **Talk to a person** button. Customers can also use it from the chat toolbar at any time. |
+
+- Detection is deterministic (`server/src/escalation/detector.ts`) and tested
+  against look-alike questions that must *not* escalate.
+- Conversations are stored on the server (`conversations` table; `POST /api/chat`
+  accepts and returns `conversationId`), so a ticket's transcript comes from
+  server logs, not from anything the browser sends.
+- A ticket stores the transcript, the reason, and a snapshot of the customer's
+  orders and account at that moment. The reason and snapshot are staff-only.
+- One open ticket per conversation. Later escalations add to it and can raise
+  its priority.
+- Customers see only their own requests (others return 404) and see staff
+  replies signed "Support team". Only staff change status, priority or
+  assignment, and tickets can only be assigned to staff.
+- API: `POST /api/tickets`, `GET /api/tickets`, `GET /api/tickets/:id`,
+  `POST /api/tickets/:id/messages`, `PATCH /api/tickets/:id` (staff),
+  `GET /api/tickets/staff` (staff).
+
+There are no email notifications yet: customers see replies under
+**My requests**, and agents see new tickets under **Support tickets**.
+
 > **Migrations:** `prisma migrate dev` does not know about the hand-made
 > pgvector index `document_chunks_embedding_hnsw_idx` and adds a `DROP INDEX`
 > for it to every generated migration. Delete that line before applying.

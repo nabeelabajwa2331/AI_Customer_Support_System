@@ -176,7 +176,7 @@ const FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: UserCog,
     title: 'Roles built in',
-    text: 'Customers chat, agents see analytics and the knowledge base, admins also manage content and users.',
+    text: 'Customers chat and follow their requests, agents work the ticket queue and see analytics, admins also manage content and users.',
   },
   {
     icon: Cpu,
@@ -201,7 +201,11 @@ const SECURITY = [
 const FAQ = [
   {
     q: 'What happens when the documents don’t answer a question?',
-    a: 'The assistant says the policy does not cover it and suggests contacting support. It is instructed never to fill gaps with typical store policies or guesses.',
+    a: 'The assistant says the policy does not cover it instead of guessing, and offers to hand the conversation to a person. It is instructed never to fill gaps with typical store policies.',
+  },
+  {
+    q: 'When does a person take over?',
+    a: 'Whenever the customer asks for one, or when the assistant could not help. Security problems, safety issues, payment disputes and legal complaints go straight to your team without an AI answer. Agents get the full conversation and the customer’s order records in a ticket, and reply to the customer from there.',
   },
   {
     q: 'Can the assistant look up orders or process refunds?',

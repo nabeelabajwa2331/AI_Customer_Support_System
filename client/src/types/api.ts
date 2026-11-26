@@ -42,11 +42,114 @@ export interface InvestigationFinding {
   label: string;
 }
 
+export type EscalationReason =
+  | 'CUSTOMER_REQUEST'
+  | 'UNRESOLVED'
+  | 'SECURITY'
+  | 'SAFETY'
+  | 'PAYMENT_DISPUTE'
+  | 'LEGAL';
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+export type TicketPriority = 'NORMAL' | 'HIGH' | 'URGENT';
+
+export interface TicketRef {
+  id: string;
+  number: number;
+  status: TicketStatus;
+}
+
+export type ChatEscalation =
+  | { status: 'suggested' }
+  | { status: 'created' | 'existing'; reason: EscalationReason; ticket: TicketRef };
+
 export interface ChatAnswer {
   answer: string;
   sources: ChatSource[];
   /** Absent from older servers. */
   findings?: InvestigationFinding[];
+  conversationId?: string;
+  chatLogId?: string | null;
+  escalation?: ChatEscalation;
+}
+
+export interface EscalationResult {
+  ticket: TicketRef;
+  reason: EscalationReason;
+  alreadyOpen: boolean;
+}
+
+interface PersonRef {
+  id: string | null;
+  name: string;
+}
+
+export interface TicketSummary {
+  id: string;
+  number: number;
+  subject: string;
+  reason: EscalationReason;
+  priority: TicketPriority;
+  status: TicketStatus;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+  assignedTo: PersonRef | null;
+  /** Staff only. */
+  customer?: PersonRef;
+}
+
+export interface TicketList {
+  tickets: TicketSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  statusCounts: Record<TicketStatus, number>;
+}
+
+export interface TranscriptEntry {
+  question: string;
+  answer: string | null;
+  outcome: ChatOutcome;
+  findings: Array<Pick<InvestigationFinding, 'status' | 'label'>>;
+  sources: string[];
+  at: string;
+}
+
+export interface TicketMessage {
+  id: string;
+  body: string;
+  authorRole: Role;
+  createdAt: string;
+  author: PersonRef | null;
+}
+
+export interface TicketDetail {
+  id: string;
+  number: number;
+  subject: string;
+  reason: EscalationReason;
+  priority: TicketPriority;
+  status: TicketStatus;
+  transcript: TranscriptEntry[];
+  /** Staff only. */
+  context?: {
+    reasonText: string;
+    trigger: 'automatic' | 'customer';
+    accountSnapshot: string | null;
+    accountFindings: InvestigationFinding[];
+  };
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+  customer: { id: string; name: string; email?: string };
+  assignedTo: PersonRef | null;
+  messages: TicketMessage[];
+}
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  role: Role;
 }
 
 export type DocumentStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED';
@@ -95,7 +198,13 @@ export interface UserList {
   roleCounts: Record<Role, number>;
 }
 
-export type ChatOutcome = 'ANSWERED' | 'NOT_SPECIFIED' | 'NO_EVIDENCE' | 'ACTION_UNAVAILABLE' | 'FAILED';
+export type ChatOutcome =
+  | 'ANSWERED'
+  | 'NOT_SPECIFIED'
+  | 'NO_EVIDENCE'
+  | 'ACTION_UNAVAILABLE'
+  | 'ESCALATED'
+  | 'FAILED';
 
 export interface ChatAnalytics {
   days: number;

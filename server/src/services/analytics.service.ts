@@ -9,6 +9,7 @@ const OUTCOMES: ChatOutcome[] = [
   'NOT_SPECIFIED',
   'NO_EVIDENCE',
   'ACTION_UNAVAILABLE',
+  'ESCALATED',
   'FAILED',
 ];
 

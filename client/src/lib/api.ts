@@ -3,14 +3,30 @@ import type {
   AuthTokens,
   ChatAnalytics,
   ChatAnswer,
+  EscalationResult,
   HealthStatus,
   KnowledgeDocument,
   Role,
   SearchResult,
+  StaffMember,
+  TicketDetail,
+  TicketList,
+  TicketMessage,
+  TicketPriority,
+  TicketStatus,
   UploadedDocument,
   User,
   UserList,
 } from '../types/api';
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  }
+  const suffix = query.toString();
+  return suffix ? `?${suffix}` : '';
+}
 
 // Locally the Vite proxy serves /api. In production (Vercel) the API lives on
 // another host (Render), set at build time, e.g. https://my-api.onrender.com/api
@@ -202,8 +218,38 @@ export const api = {
 
   health: () => request<HealthStatus>('/health', { auth: false }),
 
-  askQuestion: (question: string, signal?: AbortSignal) =>
-    request<ChatAnswer>('/chat', { method: 'POST', body: { question }, signal }),
+  askQuestion: (question: string, conversationId?: string, signal?: AbortSignal) =>
+    request<ChatAnswer>('/chat', {
+      method: 'POST',
+      body: conversationId ? { question, conversationId } : { question },
+      signal,
+    }),
+
+  /** "Talk to a person": hands the conversation to the support team. */
+  escalate: (conversationId: string, note?: string) =>
+    request<EscalationResult>('/tickets', {
+      method: 'POST',
+      body: note ? { conversationId, note } : { conversationId },
+    }),
+
+  listTickets: (params: { status?: TicketStatus; assigned?: 'me' | 'none'; page?: number } = {}) =>
+    request<TicketList>(`/tickets${queryString(params)}`),
+
+  getTicket: (id: string) =>
+    request<{ ticket: TicketDetail }>(`/tickets/${encodeURIComponent(id)}`).then((b) => b.ticket),
+
+  replyToTicket: (id: string, body: string) =>
+    request<{ message: TicketMessage }>(`/tickets/${encodeURIComponent(id)}/messages`, {
+      method: 'POST',
+      body: { body },
+    }).then((b) => b.message),
+
+  updateTicket: (
+    id: string,
+    patch: { status?: TicketStatus; priority?: TicketPriority; assignedToId?: string | null },
+  ) => request(`/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch }),
+
+  listStaff: () => request<{ staff: StaffMember[] }>('/tickets/staff').then((b) => b.staff),
 
   listDocuments: () =>
     request<{ documents: KnowledgeDocument[] }>('/knowledge/documents').then((b) => b.documents),

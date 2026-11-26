@@ -37,6 +37,10 @@ model User {
   chatLogs           ChatLog[]
   orders             Order[]
   refunds            Refund[]
+  conversations      Conversation[]
+  tickets            Ticket[]            @relation("TicketCustomer")
+  assignedTickets    Ticket[]            @relation("TicketAssignee")
+  ticketMessages     TicketMessage[]
 
   @@index([role])
   @@map("users")
@@ -170,6 +174,7 @@ enum ChatOutcome {
   NOT_SPECIFIED // related material exists but does not answer the question
   NO_EVIDENCE // nothing relevant passed the similarity gate
   ACTION_UNAVAILABLE // the customer asked for an action the assistant cannot perform
+  ESCALATED // handed to a person without an AI answer (security, dispute, explicit request...)
   FAILED // retrieval or generation failed
 }
 
@@ -187,13 +192,108 @@ model ChatLog {
   documentIds    String[]    @default([]) @map("document_ids") @db.Uuid
   // Investigation steps that ran for this question (e.g. "order_lookup").
   investigations String[]    @default([])
+  // Customer-facing findings ({ step, status, label }[]), shown in ticket transcripts.
+  findings       Json?
   latencyMs      Int         @map("latency_ms")
+  // Null for questions asked before conversations existed.
+  conversationId String?     @map("conversation_id") @db.Uuid
   createdAt      DateTime    @default(now()) @map("created_at")
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
   @@index([outcome, createdAt])
   @@index([userId])
+  @@index([conversationId, createdAt])
   @@map("chat_logs")
+}
+
+// One assistant chat session ("New chat" starts another). Owned by one user;
+// the server is the source of truth for its transcript.
+model Conversation {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chatLogs ChatLog[]
+  tickets  Ticket[]
+
+  @@index([userId, updatedAt])
+  @@map("conversations")
+}
+
+// ---------------------------------------------------------------------------
+// Human escalation. A ticket hands a conversation to support staff together
+// with a snapshot of the transcript and what the assistant found.
+// ---------------------------------------------------------------------------
+
+enum EscalationReason {
+  CUSTOMER_REQUEST // the customer asked for a person
+  UNRESOLVED // the assistant could not answer or act, and the customer asked for help
+  SECURITY // possible account compromise, fraud or unauthorised activity
+  SAFETY // injury or a dangerous product
+  PAYMENT_DISPUTE // chargebacks, double charges, bank disputes
+  LEGAL // legal action or regulator complaints
+}
+
+enum TicketPriority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN // waiting for staff
+  IN_PROGRESS // a staff member has replied or picked it up
+  RESOLVED
+}
+
+model Ticket {
+  id             String           @id @default(uuid()) @db.Uuid
+  // Short customer-facing reference, shown as "#1004".
+  number         Int              @unique @default(autoincrement())
+  customerId     String           @map("customer_id") @db.Uuid
+  conversationId String?          @map("conversation_id") @db.Uuid
+  subject        String           @db.VarChar(200)
+  reason         EscalationReason
+  priority       TicketPriority   @default(NORMAL)
+  status         TicketStatus     @default(OPEN)
+  assignedToId   String?          @map("assigned_to_id") @db.Uuid
+  // Snapshot of the conversation when escalated ([{ question, answer, outcome, findings, sources, at }]).
+  transcript     Json
+  // Staff-only: why it was escalated and the customer's records at that time.
+  context        Json
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  resolvedAt     DateTime?        @map("resolved_at")
+
+  customer     User            @relation("TicketCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  assignedTo   User?           @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  conversation Conversation?   @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  messages     TicketMessage[]
+
+  @@index([status, priority, createdAt])
+  @@index([customerId, createdAt])
+  @@index([conversationId])
+  @@map("tickets")
+}
+
+// Thread between the customer and staff after escalation.
+model TicketMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @map("ticket_id") @db.Uuid
+  // Null once the author's account is deleted; authorRole keeps the thread readable.
+  authorId   String?  @map("author_id") @db.Uuid
+  authorRole Role     @map("author_role")
+  body       String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
 }

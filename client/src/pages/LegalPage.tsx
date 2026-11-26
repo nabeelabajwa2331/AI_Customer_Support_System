@@ -36,6 +36,12 @@ function PrivacyContent() {
           reads these records, and which kinds of records it checked are recorded with your question.
         </li>
         <li>
+          <strong>Support requests:</strong> when your conversation is handed to a person (because you asked, because
+          the assistant could not help, or because it looked like a security, safety, payment or legal issue), we keep a
+          copy of that conversation, a snapshot of your orders and account details at that moment, and the messages
+          you and our team exchange.
+        </li>
+        <li>
           <strong>Sign-in sessions:</strong> a session token is stored in your browser so you stay signed in. It is
           revoked when you sign out.
         </li>
@@ -72,8 +78,9 @@ function PrivacyContent() {
       <h2>Who can see your information</h2>
       <p>
         Administrators can see account details and the question history. Support agents can see the question
-        history and the documents. Customers can see only their own account, and the assistant only ever reads the
-        orders and refunds of the customer who is asking.
+        history, the documents and support requests, including the conversation and record snapshot attached to each
+        request. Customers can see only their own account and their own requests, and the assistant only ever reads
+        the orders and refunds of the customer who is asking.
       </p>
 
       <h2>Keeping and deleting information</h2>
@@ -105,7 +112,7 @@ function TermsContent() {
         Support Desk answers customer questions using documents uploaded by its administrators. Answers are generated
         automatically by an AI model and can be incomplete or wrong. Where an answer matters, confirm it with the
         support team. The assistant can read your own orders and refunds to answer your questions, but it cannot
-        place, change or cancel orders, issue refunds or change your account.
+        place, change or cancel orders, issue refunds or change your account. You can ask for a person at any time.
       </p>
 
       <h2>Your account</h2>

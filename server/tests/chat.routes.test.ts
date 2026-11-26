@@ -42,8 +42,23 @@ vi.mock('../src/knowledge/knowledge.repository.js', () => ({
   saveKnowledgeDocument: vi.fn(),
 }));
 
-const { chatLogCreateMock } = vi.hoisted(() => ({
-  chatLogCreateMock: vi.fn(async (..._args: unknown[]) => ({})),
+const { chatLogCreateMock, resolveConversationMock, escalateConversationMock } = vi.hoisted(() => ({
+  chatLogCreateMock: vi.fn(async (..._args: unknown[]) => ({ id: 'log-1' })),
+  resolveConversationMock: vi.fn(async (..._args: unknown[]) => 'conv-1'),
+  escalateConversationMock: vi.fn(async (..._args: unknown[]) => ({
+    ticket: { id: 'ticket-1', number: 1001, status: 'OPEN' },
+    reason: 'SECURITY',
+    alreadyOpen: false,
+  })),
+}));
+
+vi.mock('../src/services/conversation.service.js', () => ({
+  resolveConversation: resolveConversationMock,
+  ownsConversation: vi.fn(),
+}));
+
+vi.mock('../src/services/tickets.service.js', () => ({
+  escalateConversation: escalateConversationMock,
 }));
 
 vi.mock('../src/lib/prisma.js', () => ({
@@ -102,7 +117,9 @@ beforeEach(() => {
   verifyAccessTokenMock.mockReset();
   findUniqueMock.mockReset();
   chatLogCreateMock.mockReset();
-  chatLogCreateMock.mockResolvedValue({});
+  chatLogCreateMock.mockResolvedValue({ id: 'log-1' });
+  resolveConversationMock.mockClear();
+  escalateConversationMock.mockClear();
 
   answerCustomerQuestionMock.mockResolvedValue({ answer, sources });
   verifyAccessTokenMock.mockResolvedValue({
@@ -130,7 +147,13 @@ describe('POST /api/chat', () => {
       const res = await ask({ question: '  How do refunds work?  ' });
 
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ success: true, answer, sources });
+      expect(res.body).toEqual({
+        success: true,
+        answer,
+        sources,
+        conversationId: 'conv-1',
+        chatLogId: 'log-1',
+      });
       expect(answerCustomerQuestionMock).toHaveBeenCalledWith('How do refunds work?', {
         userId: 'user-1',
       });
@@ -153,7 +176,101 @@ describe('POST /api/chat', () => {
 
     const res = await ask({ question: 'Where is my order?' });
 
-    expect(res.body).toEqual({ success: true, answer: 'It shipped.', sources: [], findings });
+    expect(res.body).toMatchObject({ success: true, answer: 'It shipped.', sources: [], findings });
+    expect(res.body).not.toHaveProperty('escalation');
+  });
+
+  it('continues the requested conversation, scoped to the token user', async () => {
+    const id = '7f1c1f43-5a43-4f0e-9a51-1c1b0a0e2a11';
+    await ask({ question: 'How do refunds work?', conversationId: id });
+
+    expect(resolveConversationMock).toHaveBeenCalledWith('user-1', id);
+    const data = (chatLogCreateMock.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+    expect(data.conversationId).toBe('conv-1');
+  });
+
+  it('rejects a malformed conversation id', async () => {
+    const res = await ask({ question: 'Hi', conversationId: 'not-a-uuid' });
+    expect(res.status).toBe(400);
+  });
+
+  it('offers a person when the assistant could not answer', async () => {
+    answerCustomerQuestionMock.mockResolvedValue({
+      answer: 'The available policy does not specify this. Please contact support.',
+      sources,
+      findings: [],
+    });
+
+    const res = await ask({ question: 'Do you price match?' });
+
+    expect(res.body.escalation).toEqual({ status: 'suggested' });
+  });
+
+  it('offers a person when part of the account could not be checked', async () => {
+    answerCustomerQuestionMock.mockResolvedValue({
+      answer: 'I could not check your orders right now.',
+      sources: [],
+      findings: [{ step: 'recent_orders', status: 'unavailable', label: "Couldn't check your orders right now" }],
+    });
+
+    const res = await ask({ question: 'Where is my order?' });
+
+    expect(res.body.escalation).toEqual({ status: 'suggested' });
+  });
+});
+
+describe('POST /api/chat automatic escalation', () => {
+  it('hands a security incident to a person without calling the model', async () => {
+    const res = await ask({ question: 'Someone else logged into my account and changed my email' });
+
+    expect(res.status).toBe(200);
+    expect(answerCustomerQuestionMock).not.toHaveBeenCalled();
+    expect(escalateConversationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: 'user-1',
+        conversationId: 'conv-1',
+        reason: 'SECURITY',
+        priority: 'URGENT',
+        trigger: 'automatic',
+      }),
+    );
+    expect(res.body).toMatchObject({
+      sources: [],
+      findings: [],
+      conversationId: 'conv-1',
+      escalation: { status: 'created', reason: 'SECURITY', ticket: { number: 1001 } },
+    });
+    expect(res.body.answer).toContain('request #1001');
+    expect(res.body.answer).toContain('change your password in Settings');
+
+    const data = (chatLogCreateMock.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+    expect(data).toMatchObject({ outcome: 'ESCALATED', conversationId: 'conv-1' });
+  });
+
+  it('adds to an already open request instead of opening another', async () => {
+    escalateConversationMock.mockResolvedValueOnce({
+      ticket: { id: 'ticket-1', number: 1001, status: 'IN_PROGRESS' },
+      reason: 'CUSTOMER_REQUEST',
+      alreadyOpen: true,
+    });
+
+    const res = await ask({ question: 'Can I talk to a real person please?' });
+
+    expect(res.body.escalation).toMatchObject({ status: 'existing' });
+    expect(res.body.answer).toContain('already with our support team');
+  });
+
+  it('reports a failed escalation as an error and logs it as FAILED', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    escalateConversationMock.mockRejectedValueOnce(new Error('db down'));
+
+    const res = await ask({ question: 'I want to talk to a human' });
+
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe('ESCALATION_FAILED');
+    const data = (chatLogCreateMock.mock.calls[0]![0] as { data: Record<string, unknown> }).data;
+    expect(data.outcome).toBe('FAILED');
+    errorSpy.mockRestore();
   });
 
   it('rejects unauthenticated requests', async () => {

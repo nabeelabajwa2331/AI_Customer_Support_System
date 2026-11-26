@@ -1,5 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
-import { BookOpen, Bot, ChevronDown, LayoutDashboard, LogOut, Menu, Moon, Settings, Sun, Users, X } from 'lucide-react';
+import {
+  BookOpen,
+  Bot,
+  ChevronDown,
+  Inbox,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  Moon,
+  Settings,
+  Sun,
+  Users,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
@@ -20,7 +34,9 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
     title: 'Workspace',
     items: [
       { to: '/overview', label: 'Overview', icon: LayoutDashboard, roles: STAFF_ROLES },
+      { to: '/tickets', label: 'Support tickets', icon: Inbox, roles: STAFF_ROLES },
       { to: '/assistant', label: 'AI Assistant', icon: Bot },
+      { to: '/tickets', label: 'My requests', icon: LifeBuoy, roles: ['CUSTOMER'] },
       { to: '/knowledge', label: 'Knowledge Base', icon: BookOpen, roles: STAFF_ROLES },
     ],
   },
@@ -134,7 +150,7 @@ export function Layout() {
               <div key={section.title} className="nav-section">
                 <span className="nav-section-title">{section.title}</span>
                 {items.map(({ to, label, icon: Icon }) => (
-                  <NavLink key={to} to={to} className="nav-link">
+                  <NavLink key={`${to}-${label}`} to={to} className="nav-link">
                     <Icon size={18} aria-hidden="true" />
                     <span>{label}</span>
                   </NavLink>

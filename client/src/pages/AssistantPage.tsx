@@ -1,12 +1,26 @@
-import { AlertTriangle, Bot, Check, Copy, FileText, Plus, SearchCheck, SearchX, SendHorizontal, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bot,
+  Check,
+  Copy,
+  FileText,
+  LifeBuoy,
+  Plus,
+  SearchCheck,
+  SearchX,
+  SendHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useAuth } from '../auth/AuthContext';
 import { Avatar } from '../components/Avatar';
 import { ApiError, api } from '../lib/api';
 import { formatPercent } from '../lib/format';
-import type { ChatSource, InvestigationFinding } from '../types/api';
+import type { ChatEscalation, ChatSource, InvestigationFinding, TicketRef } from '../types/api';
 
 interface Message {
   id: string;
@@ -15,6 +29,16 @@ interface Message {
   at: string;
   sources?: ChatSource[];
   findings?: InvestigationFinding[];
+  escalation?: ChatEscalation;
+}
+
+/** One chat, as kept in sessionStorage. The server holds the real transcript. */
+interface ChatState {
+  messages: Message[];
+  /** Server conversation the next question continues; absent for a new chat. */
+  conversationId?: string;
+  /** Support request opened from this conversation, if any. */
+  ticket?: TicketRef;
 }
 
 const FINDING_ICONS = { found: SearchCheck, not_found: SearchX, unavailable: AlertTriangle } as const;
@@ -31,21 +55,30 @@ const SUGGESTIONS = [
   'Can I still return my last order?',
 ];
 
-function loadMessages(key: string): Message[] {
+function loadChat(key: string): ChatState {
   try {
     const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Message[]) : [];
+    if (!raw) return { messages: [] };
+    const parsed = JSON.parse(raw) as ChatState | Message[];
+    // Older versions stored only the message array.
+    return Array.isArray(parsed) ? { messages: parsed } : { ...parsed, messages: parsed.messages ?? [] };
   } catch {
-    return [];
+    return { messages: [] };
   }
 }
 
-function saveMessages(key: string, messages: Message[]): void {
+function saveChat(key: string, chat: ChatState): void {
   try {
-    sessionStorage.setItem(key, JSON.stringify(messages.slice(-60)));
+    sessionStorage.setItem(key, JSON.stringify({ ...chat, messages: chat.messages.slice(-60) }));
   } catch {
     // Storage full or unavailable: history just won't survive navigation.
   }
+}
+
+function handoverText(ticket: TicketRef, alreadyOpen: boolean): string {
+  return alreadyOpen
+    ? `Your conversation is already with our support team (request #${ticket.number}). A member of the team will reply to you there.`
+    : `I've passed your conversation to our support team (request #${ticket.number}). A member of the team will reply to you there. You can follow it under My requests.`;
 }
 
 function uniqueDocuments(sources: ChatSource[]): ChatSource[] {
@@ -113,20 +146,28 @@ const timeFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute:
 export function AssistantPage() {
   const { user, hasRole } = useAuth();
   const storageKey = `${CHAT_STORAGE_PREFIX}${user?.id ?? 'anonymous'}`;
-  const [messages, setMessages] = useState<Message[]>(() => loadMessages(storageKey));
+  const [initial] = useState(() => loadChat(storageKey));
+  const [messages, setMessages] = useState<Message[]>(initial.messages);
+  const [conversationId, setConversationId] = useState<string | undefined>(initial.conversationId);
+  const [ticket, setTicket] = useState<TicketRef | undefined>(initial.ticket);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
+  const [escalating, setEscalating] = useState(false);
   const [slow, setSlow] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<AbortController | null>(null);
   const isStaff = hasRole('ADMIN', 'SUPPORT_AGENT');
+  const busy = pending || escalating;
 
-  useEffect(() => saveMessages(storageKey, messages), [storageKey, messages]);
+  useEffect(
+    () => saveChat(storageKey, { messages, conversationId, ticket }),
+    [storageKey, messages, conversationId, ticket],
+  );
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages, pending]);
+  }, [messages, busy]);
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -147,8 +188,16 @@ export function AssistantPage() {
     const slowTimer = window.setTimeout(() => setSlow(true), SLOW_NOTICE_MS);
 
     try {
-      const result = await api.askQuestion(question, controller.current.signal);
-      push({ role: 'assistant', text: result.answer, sources: result.sources, findings: result.findings });
+      const result = await api.askQuestion(question, conversationId, controller.current.signal);
+      if (result.conversationId) setConversationId(result.conversationId);
+      if (result.escalation && result.escalation.status !== 'suggested') setTicket(result.escalation.ticket);
+      push({
+        role: 'assistant',
+        text: result.answer,
+        sources: result.sources,
+        findings: result.findings,
+        escalation: result.escalation,
+      });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       push({ role: 'error', text: errorText(error) });
@@ -160,10 +209,38 @@ export function AssistantPage() {
     }
   }
 
+  async function talkToPerson() {
+    if (!conversationId || busy) return;
+    setEscalating(true);
+    try {
+      const result = await api.escalate(conversationId);
+      setTicket(result.ticket);
+      push({
+        role: 'assistant',
+        text: handoverText(result.ticket, result.alreadyOpen),
+        escalation: {
+          status: result.alreadyOpen ? 'existing' : 'created',
+          reason: result.reason,
+          ticket: result.ticket,
+        },
+      });
+    } catch (error) {
+      push({ role: 'error', text: errorText(error) });
+    } finally {
+      setEscalating(false);
+    }
+  }
+
+  function newChat() {
+    setMessages([]);
+    setConversationId(undefined);
+    setTicket(undefined);
+  }
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const question = draft.trim();
-    if (question && !pending) void ask(question);
+    if (question && !busy) void ask(question);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -173,7 +250,7 @@ export function AssistantPage() {
     }
   }
 
-  const empty = messages.length === 0 && !pending;
+  const empty = messages.length === 0 && !busy;
 
   return (
     <div className="assistant">
@@ -188,9 +265,20 @@ export function AssistantPage() {
           </div>
         </div>
         {messages.length > 0 ? (
-          <button type="button" className="button button-secondary" onClick={() => setMessages([])} disabled={pending}>
-            <Plus size={16} aria-hidden="true" /> New chat
-          </button>
+          <div className="assistant-actions">
+            {ticket ? (
+              <Link to={`/tickets/${ticket.id}`} className="button button-secondary">
+                <LifeBuoy size={16} aria-hidden="true" /> Request #{ticket.number}
+              </Link>
+            ) : conversationId ? (
+              <button type="button" className="button button-secondary" onClick={() => void talkToPerson()} disabled={busy}>
+                <LifeBuoy size={16} aria-hidden="true" /> Talk to a person
+              </button>
+            ) : null}
+            <button type="button" className="button button-secondary" onClick={newChat} disabled={busy}>
+              <Plus size={16} aria-hidden="true" /> New chat
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -215,7 +303,8 @@ export function AssistantPage() {
                 ))}
               </div>
               <p className="chat-welcome-note">
-                The assistant can check your own orders and refunds, but it can't change them or issue refunds.
+                The assistant can check your own orders and refunds, but it can't change them or issue refunds. You can
+                ask for a person at any time.
               </p>
             </div>
           ) : null}
@@ -258,6 +347,26 @@ export function AssistantPage() {
                       ))}
                     </div>
                   ) : null}
+                  {message.escalation && message.escalation.status !== 'suggested' ? (
+                    <Link to={`/tickets/${message.escalation.ticket.id}`} className="escalation-link">
+                      <LifeBuoy size={14} aria-hidden="true" />
+                      View request #{message.escalation.ticket.number}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  ) : null}
+                  {message.escalation?.status === 'suggested' && !ticket && conversationId ? (
+                    <div className="escalation-offer">
+                      <span>Not what you needed?</span>
+                      <button
+                        type="button"
+                        className="button button-secondary button-sm"
+                        onClick={() => void talkToPerson()}
+                        disabled={busy}
+                      >
+                        <LifeBuoy size={14} aria-hidden="true" /> Talk to a person
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="message-meta">
                   <time dateTime={message.at}>{timeFormat.format(new Date(message.at))}</time>
@@ -267,7 +376,7 @@ export function AssistantPage() {
             </div>
           ))}
 
-          {pending ? (
+          {busy ? (
             <div className="message message-assistant">
               <span className="message-avatar" aria-hidden="true">
                 <Bot size={16} />
@@ -304,12 +413,12 @@ export function AssistantPage() {
               maxLength={MAX_QUESTION_LENGTH}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={handleKeyDown}
-              disabled={pending}
+              disabled={busy}
             />
             <button
               type="submit"
               className="button button-primary composer-send"
-              disabled={pending || !draft.trim()}
+              disabled={busy || !draft.trim()}
               aria-label="Send question"
             >
               <SendHorizontal size={18} aria-hidden="true" />

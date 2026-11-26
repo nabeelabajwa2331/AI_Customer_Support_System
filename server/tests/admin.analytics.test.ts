@@ -87,6 +87,7 @@ describe('getChatAnalytics', () => {
       NOT_SPECIFIED: 0,
       NO_EVIDENCE: 1,
       ACTION_UNAVAILABLE: 0,
+      ESCALATED: 0,
       FAILED: 1,
     });
     expect(result.totals.answerRate).toBe(0.5);

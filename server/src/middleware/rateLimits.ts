@@ -41,6 +41,13 @@ export const chatRateLimiter = createUserRateLimiter({
   message: 'Too many questions. Please wait a minute and try again.',
 });
 
+// Escalations and ticket replies notify people, so they are limited separately.
+export const ticketRateLimiter = createUserRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 60,
+  message: 'Too many messages. Please try again later.',
+});
+
 // Uploads embed every chunk, which is the most expensive operation.
 export const uploadRateLimiter = createUserRateLimiter({
   windowMs: 60 * 60 * 1000,

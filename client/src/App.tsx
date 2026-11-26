@@ -16,6 +16,8 @@ import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TicketDetailPage } from './pages/TicketDetailPage';
+import { TicketsPage } from './pages/TicketsPage';
 import { UsersPage } from './pages/UsersPage';
 import { ThemeProvider } from './theme/ThemeContext';
 
@@ -59,6 +61,9 @@ export function AppRoutes() {
         <Route path="app" element={<HomeRedirect />} />
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        {/* Customers see their own requests; staff see the queue. The API enforces which. */}
+        <Route path="tickets" element={<TicketsPage />} />
+        <Route path="tickets/:id" element={<TicketDetailPage />} />
         <Route
           path="overview"
           element={

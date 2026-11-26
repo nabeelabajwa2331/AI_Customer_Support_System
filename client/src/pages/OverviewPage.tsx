@@ -56,10 +56,18 @@ const OUTCOME_LABEL: Record<ChatOutcome, string> = {
   NOT_SPECIFIED: 'Not covered by documents',
   NO_EVIDENCE: 'No relevant documents',
   ACTION_UNAVAILABLE: 'Action requests',
+  ESCALATED: 'Handed to a person',
   FAILED: 'Errors',
 };
 
-const OUTCOME_ORDER: ChatOutcome[] = ['ANSWERED', 'NOT_SPECIFIED', 'NO_EVIDENCE', 'ACTION_UNAVAILABLE', 'FAILED'];
+const OUTCOME_ORDER: ChatOutcome[] = [
+  'ANSWERED',
+  'NOT_SPECIFIED',
+  'NO_EVIDENCE',
+  'ACTION_UNAVAILABLE',
+  'ESCALATED',
+  'FAILED',
+];
 
 const PERIODS = [7, 30, 90] as const;
 
@@ -187,7 +195,7 @@ export function OverviewPage() {
 
   const totals = analytics?.totals;
   const unanswered = totals ? totals.byOutcome.NOT_SPECIFIED + totals.byOutcome.NO_EVIDENCE : 0;
-  const maxOutcome = totals ? Math.max(1, ...OUTCOME_ORDER.map((o) => totals.byOutcome[o])) : 1;
+  const maxOutcome = totals ? Math.max(1, ...OUTCOME_ORDER.map((o) => totals.byOutcome[o] ?? 0)) : 1;
   const maxCitations = Math.max(1, ...(analytics?.topDocuments.map((d) => d.citations) ?? [1]));
 
   return (
@@ -380,9 +388,9 @@ export function OverviewPage() {
                   <div key={outcome} className="type-bar type-bar-wide">
                     <span className="type-bar-label">{OUTCOME_LABEL[outcome]}</span>
                     <span className="type-bar-track">
-                      <span style={{ width: `${(totals.byOutcome[outcome] / maxOutcome) * 100}%` }} />
+                      <span style={{ width: `${((totals.byOutcome[outcome] ?? 0) / maxOutcome) * 100}%` }} />
                     </span>
-                    <span className="type-bar-value">{formatCount(totals.byOutcome[outcome])}</span>
+                    <span className="type-bar-value">{formatCount(totals.byOutcome[outcome] ?? 0)}</span>
                   </div>
                 ))}
               </div>

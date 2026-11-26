@@ -106,7 +106,8 @@ describe('routing and roles', () => {
 
     expect(await screen.findByRole('heading', { name: 'AI Assistant', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Knowledge Base/ })).not.toBeInTheDocument();
-    expect(screen.queryByText('Support Tickets')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /My requests/ })).toHaveAttribute('href', '/tickets');
+    expect(screen.queryByRole('link', { name: /Support tickets/ })).not.toBeInTheDocument();
   });
 
   it('shows an ADMIN the analytics dashboard, user totals and the Users page link', async () => {
@@ -120,7 +121,8 @@ describe('routing and roles', () => {
     expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Ada/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Knowledge Base/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Users/ })[0]).toHaveAttribute('href', '/users');
-    expect(screen.queryByText('Support Tickets')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Support tickets/ })).toHaveAttribute('href', '/tickets');
+    expect(screen.queryByRole('link', { name: /My requests/ })).not.toBeInTheDocument();
 
     expect(await screen.findByText('75%')).toBeInTheDocument(); // answer rate 3/4
     expect(screen.getByText('Do you ship to the UK?')).toBeInTheDocument();
@@ -156,7 +158,7 @@ const ANALYTICS = {
   since: '2026-10-20T00:00:00.000Z',
   totals: {
     questions: 4,
-    byOutcome: { ANSWERED: 3, NOT_SPECIFIED: 0, NO_EVIDENCE: 1, ACTION_UNAVAILABLE: 0, FAILED: 0 },
+    byOutcome: { ANSWERED: 3, NOT_SPECIFIED: 0, NO_EVIDENCE: 1, ACTION_UNAVAILABLE: 0, ESCALATED: 0, FAILED: 0 },
     answerRate: 0.75,
     averageLatencyMs: 1234,
     activeUsers: 2,
@@ -244,6 +246,55 @@ describe('AI assistant', () => {
     expect(JSON.parse(chatCall![1]!.body as string)).toEqual({ question: 'How long do I have?' });
   });
 
+  it('continues the conversation and hands it to a person when the assistant could not help', async () => {
+    const CONVERSATION = '7f1c1f43-5a43-4f0e-9a51-1c1b0a0e2a11';
+    const fetchMock = mockBackend('CUSTOMER');
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) return json(200, session('CUSTOMER'));
+      if (url.endsWith('/chat')) {
+        return json(200, {
+          answer: 'The available policy does not specify this.',
+          sources: [],
+          findings: [],
+          conversationId: CONVERSATION,
+          chatLogId: 'log-1',
+          escalation: { status: 'suggested' },
+        });
+      }
+      if (url.endsWith('/tickets') && init?.method === 'POST') {
+        return json(201, {
+          ticket: { id: 't1', number: 1001, status: 'OPEN' },
+          reason: 'UNRESOLVED',
+          alreadyOpen: false,
+        });
+      }
+      return json(404, {});
+    });
+    renderAt('/assistant');
+
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Do you price match?{Enter}');
+    await screen.findByText('The available policy does not specify this.');
+    await userEvent.type(screen.getByLabelText('Your question'), 'What about online stores?{Enter}');
+    await waitFor(() => expect(screen.getAllByText('The available policy does not specify this.')).toHaveLength(2));
+
+    const chatBodies = fetchMock.mock.calls
+      .filter(([url]) => String(url).endsWith('/chat'))
+      .map(([, init]) => JSON.parse(init!.body as string));
+    expect(chatBodies).toEqual([
+      { question: 'Do you price match?' },
+      { question: 'What about online stores?', conversationId: CONVERSATION },
+    ]);
+
+    await userEvent.click(screen.getAllByRole('button', { name: /Talk to a person/ })[0]!);
+
+    expect(await screen.findByText(/passed your conversation to our support team \(request #1001\)/)).toBeInTheDocument();
+    const ticketCall = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith('/tickets') && init?.method === 'POST');
+    expect(JSON.parse(ticketCall![1]!.body as string)).toEqual({ conversationId: CONVERSATION });
+    expect(screen.getAllByRole('link', { name: /request #1001/i })[0]).toHaveAttribute('href', '/tickets/t1');
+    expect(screen.queryByRole('button', { name: /Talk to a person/ })).not.toBeInTheDocument();
+  });
+
   it('explains a rate limit instead of showing a raw error', async () => {
     localStorage.setItem('support.refreshToken', 'refresh-stored');
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
@@ -256,6 +307,82 @@ describe('AI assistant', () => {
     await userEvent.type(await screen.findByLabelText('Your question'), 'Hello{Enter}');
 
     expect(await screen.findByText(/sending questions quickly/)).toBeInTheDocument();
+  });
+});
+
+describe('support tickets', () => {
+  const TICKET = {
+    id: 't1',
+    number: 1001,
+    subject: 'Someone logged into my account',
+    reason: 'SECURITY',
+    priority: 'URGENT',
+    status: 'IN_PROGRESS',
+    transcript: [
+      { question: 'Someone logged into my account', answer: '(Handed to the support team without an automated answer.)', outcome: 'ESCALATED', findings: [], sources: [], at: '2026-11-20T10:00:00Z' },
+    ],
+    createdAt: '2026-11-20T10:00:00Z',
+    updatedAt: '2026-11-20T11:00:00Z',
+    resolvedAt: null,
+    customer: { id: 'u1', name: 'Ada Lovelace' },
+    assignedTo: { id: 'a1', name: 'Agent Smith' },
+    messages: [
+      { id: 'm1', body: 'We have locked your account while we check.', authorRole: 'SUPPORT_AGENT', createdAt: '2026-11-20T11:00:00Z', author: { id: null, name: 'Support team' } },
+    ],
+  };
+
+  it('shows a customer the transcript and replies, without staff controls', async () => {
+    mockBackend('CUSTOMER', { '/tickets/t1': { ticket: TICKET } });
+    renderAt('/tickets/t1');
+
+    expect(await screen.findByText('We have locked your account while we check.')).toBeInTheDocument();
+    expect(screen.getAllByText('Someone logged into my account').length).toBeGreaterThan(0);
+    expect(screen.getByText('Support team')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Manage' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /My requests/ }).length).toBeGreaterThan(0);
+  });
+
+  it('gives staff the escalation reason, record snapshot and status controls', async () => {
+    mockBackend('SUPPORT_AGENT', {
+      '/tickets/t1': {
+        ticket: {
+          ...TICKET,
+          customer: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' },
+          context: {
+            reasonText: 'Possible security issue.',
+            trigger: 'automatic',
+            accountSnapshot: 'Order ORD-55501\n- Status: Delivered',
+            accountFindings: [],
+          },
+        },
+      },
+      '/tickets/staff': { staff: [{ id: 'a1', name: 'Agent Smith', role: 'SUPPORT_AGENT' }] },
+    });
+    renderAt('/tickets/t1');
+
+    expect(await screen.findByRole('heading', { name: 'Manage' })).toBeInTheDocument();
+    expect(screen.getByText('Possible security issue.')).toBeInTheDocument();
+    expect(screen.getByText(/Order ORD-55501/)).toBeInTheDocument();
+    expect(screen.getByText('ada@example.com')).toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('IN_PROGRESS');
+  });
+
+  it('lists a customer’s requests with a link to each', async () => {
+    mockBackend('CUSTOMER', {
+      '/tickets?page=1': {
+        tickets: [
+          { id: 't1', number: 1001, subject: 'Where is my refund?', reason: 'UNRESOLVED', priority: 'NORMAL', status: 'OPEN', createdAt: '2026-11-20T10:00:00Z', updatedAt: '2026-11-20T10:00:00Z', messageCount: 0, assignedTo: null },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+        statusCounts: { OPEN: 1, IN_PROGRESS: 0, RESOLVED: 0 },
+      },
+    });
+    renderAt('/tickets');
+
+    expect(await screen.findByRole('heading', { name: 'My requests', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Where is my refund\?/ })).toHaveAttribute('href', '/tickets/t1');
   });
 });
 
