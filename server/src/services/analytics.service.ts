@@ -13,7 +13,6 @@ const OUTCOMES: ChatOutcome[] = [
   'FAILED',
 ];
 
-/** Questions the knowledge base could not answer: the main signal for new content. */
 const UNANSWERED: ChatOutcome[] = ['NOT_SPECIFIED', 'NO_EVIDENCE'];
 
 export interface ChatAnalytics {
@@ -115,8 +114,6 @@ export async function getChatAnalytics(
     return { date, ...(perDay.get(date) ?? { questions: 0, unanswered: 0 }) };
   });
 
-  // Deleted documents drop out: their citations remain in the log, but there
-  // is no title to show.
   const documents = await prisma.knowledgeDocument.findMany({
     where: { id: { in: citationRows.map((row) => row.id) } },
     select: { id: true, title: true },
@@ -133,8 +130,7 @@ export async function getChatAnalytics(
       questions,
       byOutcome,
       answerRate: questions > 0 ? byOutcome.ANSWERED / questions : null,
-      averageLatencyMs:
-        latency._avg.latencyMs === null ? null : Math.round(latency._avg.latencyMs),
+      averageLatencyMs: latency._avg.latencyMs === null ? null : Math.round(latency._avg.latencyMs),
       activeUsers: activeUsers.length,
     },
     daily,

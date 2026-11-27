@@ -151,11 +151,7 @@ export async function logout(rawToken: string): Promise<void> {
   });
 }
 
-/**
- * Signs in with a Google ID token. Matches an existing account by verified
- * email; otherwise creates a CUSTOMER account. Google sign-in never grants a
- * staff role on its own.
- */
+/** Matches by verified email, otherwise creates a CUSTOMER account. */
 export async function loginWithGoogle(
   credential: string,
   keys?: Parameters<typeof verifyGoogleIdToken>[1]['keys'],
@@ -199,10 +195,7 @@ export async function updateProfile(userId: string, name: string): Promise<Publi
   return toPublicUser(user);
 }
 
-/**
- * Changes the password after verifying the current one, revokes every refresh
- * token (signing out other devices), and returns a fresh session for this one.
- */
+/** Signs out every other device and returns a fresh session. */
 export async function changePassword(
   userId: string,
   currentPassword: string,

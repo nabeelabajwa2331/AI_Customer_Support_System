@@ -1,10 +1,5 @@
-// Read-only, permission-scoped access to a customer's own records.
-//
-// Security rule for this module: every query takes the authenticated user's id
-// as its first argument and includes it in the WHERE clause. Nothing here ever
-// accepts a user id from the model or from request text, and a record owned by
-// someone else is reported exactly like a record that does not exist, so the
-// assistant cannot be used to probe other customers' order numbers.
+// Security rule: every query is scoped by the authenticated user's id, never an
+// id from the model or request text. Another customer's record looks missing.
 import type { OrderStatus, RefundStatus } from '@prisma/client';
 
 import { prisma } from '../lib/prisma.js';
@@ -71,14 +66,13 @@ const ORDER_SELECT = {
   },
 } as const;
 
-/** Most orders the assistant will read for one question. */
 export const MAX_RECENT_ORDERS = 5;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** `items` is JSON in the database; anything malformed is dropped, not guessed. */
+// Malformed items are dropped, not guessed.
 function parseItems(raw: unknown): OrderItem[] {
   if (!Array.isArray(raw)) return [];
 
@@ -104,7 +98,6 @@ function toOrderRecord(order: SelectedOrder): OrderRecord {
   return { ...order, items: parseItems(order.items) };
 }
 
-/** One order by its customer-facing number, only if it belongs to `userId`. */
 export async function findOwnOrder(
   userId: string,
   orderNumber: string,
@@ -117,7 +110,6 @@ export async function findOwnOrder(
   return order ? toOrderRecord(order) : null;
 }
 
-/** The customer's most recent orders, newest first. */
 export async function listOwnRecentOrders(
   userId: string,
   limit = MAX_RECENT_ORDERS,
@@ -132,7 +124,6 @@ export async function listOwnRecentOrders(
   return orders.map(toOrderRecord);
 }
 
-/** Basic, non-sensitive account facts. Never includes credentials or tokens. */
 export async function getOwnAccountSummary(userId: string): Promise<AccountSummary | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },

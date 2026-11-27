@@ -1,6 +1,3 @@
-// Runs an investigation plan against the customer's own records and turns the
-// results into (a) plain-text evidence for the model and (b) a list of
-// customer-facing findings describing what was checked.
 import type { OrderStatus, RefundStatus } from '@prisma/client';
 
 import { daysAgo } from '../ai/duration-check.js';
@@ -18,17 +15,14 @@ export type InvestigationStep =
 export interface InvestigationFinding {
   step: InvestigationStep;
   status: 'found' | 'not_found' | 'unavailable';
-  /** Short customer-facing description, e.g. "Checked order ORD-10234". */
+  /** e.g. "Checked order ORD-10234" */
   label: string;
 }
 
 export interface Investigation {
   findings: InvestigationFinding[];
-  /** Body of the ACCOUNT INFORMATION section; null when no records were checked. */
   evidence: string | null;
-  /** Body of the SERVICE STATUS section; null when service status was not checked. */
   statusEvidence?: string | null;
-  /** Elapsed days from the records, for code-computed policy-window checks. */
   elapsed: ElapsedDays[];
 }
 
@@ -173,11 +167,7 @@ function logFailure(step: InvestigationStep, error: unknown): void {
   console.error(`[investigation] ${step} failed${code}.`);
 }
 
-/**
- * Investigates the authenticated customer's own records for a question. Never
- * throws: a failed lookup is reported as "unavailable" so the answer states
- * the gap instead of the model guessing (or claiming there are no orders).
- */
+/** Never throws: a failed lookup is reported as "unavailable" instead of guessed. */
 export async function investigateAccount(
   userId: string,
   question: string,
@@ -202,8 +192,7 @@ export async function investigateAccount(
         sections.push(describeOrder(order, now));
         elapsed.push(...orderElapsed(order, now));
       } else {
-        // Same wording whether the order does not exist or belongs to someone
-        // else, so order numbers cannot be probed.
+        // Same wording for missing and foreign orders, so numbers cannot be probed.
         findings.push({
           step: 'order_lookup',
           status: 'not_found',

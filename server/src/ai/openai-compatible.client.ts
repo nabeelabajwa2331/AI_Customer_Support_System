@@ -1,6 +1,4 @@
-// Client for any OpenAI-compatible API (Groq, Gemini's OpenAI endpoint,
-// OpenAI, Together, OpenRouter, ...). Same interface as the Ollama client, so
-// the rest of the app does not care which provider is configured.
+// Same interface as the Ollama client, for Groq, Gemini, OpenAI and similar APIs.
 import type { OllamaChatOptions, OllamaClient, OllamaEmbeddingOptions } from './ollama.client.js';
 
 const DEFAULT_TIMEOUT_MS = 30_000;

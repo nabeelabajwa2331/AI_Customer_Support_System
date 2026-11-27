@@ -39,8 +39,6 @@ function parse<S extends ZodType>(schema: S, value: unknown): z.infer<S> {
 const ticketId = (req: Request) => parse(ticketIdParamsSchema, req.params).id;
 const viewer = (req: Request) => ({ id: req.user!.id, role: req.user!.role });
 
-// "Talk to a person" from the assistant. Any signed-in user may escalate their
-// own conversation; the server decides the reason from the conversation.
 ticketsRouter.post(
   '/',
   authenticate,
@@ -92,7 +90,6 @@ ticketsRouter.post(
     const id = ticketId(req);
     const message = await addTicketMessage(viewer(req), id, body);
     res.status(201).json({ success: true, message });
-    // After responding: a slow or failing Telegram never delays the agent.
     if (message.authorRole !== 'CUSTOMER') void notifyStaffReply(id, body);
   },
 );

@@ -28,10 +28,7 @@ function assertEnabled(): void {
   }
 }
 
-// Telegram calls this for every message. Only requests carrying the secret
-// registered with setWebhook are accepted. The reply to Telegram is sent at
-// once and the message is handled afterwards, because answering can take
-// longer than Telegram waits; duplicates from Telegram retries are ignored.
+// Acknowledged before handling, because answering can take longer than Telegram waits.
 telegramRouter.post('/webhook', (req, res) => {
   const { webhookSecret } = telegramConfig();
   if (!telegramEnabled() || !webhookSecret) {
@@ -47,7 +44,6 @@ telegramRouter.post('/webhook', (req, res) => {
   void handleTelegramUpdate(req.body as TelegramUpdate);
 });
 
-// For the website's Settings page.
 telegramRouter.get('/link', authenticate, async (req, res) => {
   const enabled = telegramEnabled();
   res.status(200).json({
@@ -67,7 +63,6 @@ telegramRouter.post('/link-code', authenticate, ticketRateLimiter, async (req, r
     code,
     expiresAt,
     botUsername,
-    // Opens the bot and sends "/start CODE" with one tap.
     deepLink: botUsername ? `https://t.me/${botUsername}?start=${code}` : null,
   });
 });

@@ -84,8 +84,7 @@ const upload = multer({
   },
 });
 
-// Staff only: search returns raw document text. Customers get answers through
-// /api/chat, which returns source metadata but never chunk content.
+// Staff only: returns raw document text.
 knowledgeRouter.post(
   '/search',
   authenticate,
@@ -99,10 +98,6 @@ knowledgeRouter.post(
   },
 );
 
-/**
- * Receives one file in the "file" field, hands it to `handle` with its
- * SHA-256 checksum, and always deletes the temporary file afterwards.
- */
 function receiveFile(
   handle: (
     req: Request,
@@ -153,11 +148,8 @@ knowledgeRouter.post(
   authorize('ADMIN'),
   uploadRateLimiter,
   receiveFile(async (req, res, file, checksum) => {
-    // Checked before ingestion so a duplicate never costs embedding time.
     await assertNotDuplicate(checksum);
 
-    // Multer's temp path has no extension, so pass the original filename
-    // through to the extractor (and keep it as the document title/source).
     const ingested = await ingestDocument(file.path, file.originalname);
 
     const document = await saveKnowledgeDocument({
@@ -182,8 +174,6 @@ knowledgeRouter.post(
   }),
 );
 
-// Upload a new version of an existing document when the policy changes. The
-// old text stops being used the moment the new version is saved.
 knowledgeRouter.put(
   '/documents/:id/file',
   authenticate,
@@ -203,7 +193,6 @@ knowledgeRouter.put(
       updatedById: req.user!.id,
       chunks: ingested.chunks,
     });
-    // Deleted by someone else while the new version was being embedded.
     if (!document) throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Knowledge document not found');
 
     res.status(200).json({

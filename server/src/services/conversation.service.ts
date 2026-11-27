@@ -1,11 +1,6 @@
 import { prisma } from '../lib/prisma.js';
 
-/**
- * Returns the id of the user's conversation to append to. An unknown id, or
- * one owned by someone else, silently starts a new conversation instead of
- * failing, so a stale id in the browser never blocks the customer and
- * conversation ids cannot be probed.
- */
+// An unknown or foreign id starts a new conversation, so ids cannot be probed.
 export async function resolveConversation(
   userId: string,
   conversationId: string | undefined,
@@ -22,11 +17,7 @@ export async function resolveConversation(
   return created.id;
 }
 
-/**
- * The last `limit` answered turns of a conversation, oldest first, read from
- * the server's own logs (never from the browser). Escalated turns are left
- * out: their questions were never answered by the assistant.
- */
+/** Oldest first. */
 export async function loadConversationHistory(
   conversationId: string,
   limit: number,
@@ -40,13 +31,8 @@ export async function loadConversationHistory(
   return logs.reverse();
 }
 
-/** A Telegram chat continues its conversation unless it was idle this long. */
 export const TELEGRAM_CONVERSATION_IDLE_MS = 24 * 60 * 60 * 1000;
 
-/**
- * The user's current Telegram conversation: the most recent one active within
- * the idle window, or a new one. `fresh` always starts a new one ("/new").
- */
 export async function currentTelegramConversation(
   userId: string,
   { fresh = false, now = new Date() }: { fresh?: boolean; now?: Date } = {},
@@ -74,7 +60,6 @@ export async function currentTelegramConversation(
   return created.id;
 }
 
-/** True when `conversationId` exists and belongs to `userId`. */
 export async function ownsConversation(userId: string, conversationId: string): Promise<boolean> {
   const found = await prisma.conversation.findFirst({
     where: { id: conversationId, userId },

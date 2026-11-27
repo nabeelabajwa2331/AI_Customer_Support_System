@@ -19,12 +19,7 @@ async function timed(label: string, task: () => Promise<unknown>): Promise<boole
   }
 }
 
-/**
- * Loads the embedding and chat models into Ollama so the first customer
- * question does not pay the cold-start cost. Runs sequentially to avoid
- * loading both models at once on low-memory machines. Never throws: a failed
- * warm-up only means the first request will be slower.
- */
+/** Sequential, to avoid loading both models at once on low-memory machines. Never throws. */
 export async function warmUpModels(): Promise<{ embedding: boolean; chat: boolean }> {
   // Hosted APIs have no cold start, and a warm-up call would spend quota.
   const skipEmbedding = config.embeddingProvider === 'openai-compatible';

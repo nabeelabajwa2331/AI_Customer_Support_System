@@ -3,7 +3,6 @@ import { createOllamaClient } from './ollama.client.js';
 import type { OllamaClient } from './ollama.client.js';
 import { createOpenAICompatibleClient } from './openai-compatible.client.js';
 
-/** Client used for chat generation, per CHAT_PROVIDER. */
 export function createChatClient(): Pick<OllamaClient, 'chat'> {
   if (config.chatProvider === 'openai-compatible') {
     return createOpenAICompatibleClient({
@@ -19,7 +18,6 @@ export function createChatClient(): Pick<OllamaClient, 'chat'> {
   });
 }
 
-/** Client used for embeddings, per EMBEDDING_PROVIDER. */
 export function createEmbeddingClient(): Pick<OllamaClient, 'embed'> {
   if (config.embeddingProvider === 'openai-compatible') {
     return createOpenAICompatibleClient({

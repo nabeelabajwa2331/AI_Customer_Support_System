@@ -1,13 +1,5 @@
-// The Telegram channel. Each private-chat text message becomes the same
-// support turn the web chat uses (handleSupportTurn), so answers, evidence,
-// escalation and logging are identical on both channels.
-//
-// Trust rules:
-// - The chat is anonymous until linked with a one-time code from the website.
-//   Unlinked chats get general policy answers only; no account data is read
-//   and nothing is handed over in their name.
-// - Once linked, every lookup uses the linked account's id, never message text.
-// - Only private chats are served, so a linked account is never answered in a group.
+// Unlinked chats get general policy answers only: no account data is read and
+// nothing is handed over in their name. Only private chats are served.
 import { NO_RELEVANT_EVIDENCE_ANSWER } from '../../ai/answer-phrases.js';
 import { answerCustomerQuestion } from '../../ai/chat.service.js';
 import { config } from '../../config/env.js';
@@ -20,7 +12,6 @@ import { addTicketMessage, escalateConversation } from '../../services/tickets.s
 import { findLinkedUser, redeemLinkCode, unlinkTelegram } from './link.service.js';
 import { sendMessage, sendTyping } from './telegram.client.js';
 
-/** The parts of a Telegram Update this bot reads. */
 export interface TelegramUpdate {
   update_id: number;
   message?: {
@@ -31,7 +22,6 @@ export interface TelegramUpdate {
   };
 }
 
-/** Longer messages are rejected rather than cut, same limit as the web chat box. */
 export const MAX_TELEGRAM_QUESTION_LENGTH = 2_000;
 const RATE_WINDOW_MS = 60_000;
 const RECENT_UPDATE_LIMIT = 1_000;
@@ -75,22 +65,17 @@ export const TEXT = {
   suggestHuman: 'Still need help? Send /human to talk to a person.',
 } as const;
 
-// ---------------------------------------------------------------------------
-// Per-process state: duplicate updates, rate limits and per-chat ordering.
-// ---------------------------------------------------------------------------
-
 const recentUpdates = new Set<number>();
 const chatHits = new Map<string, number[]>();
 const chatQueues = new Map<string, Promise<void>>();
 
-/** Clears in-memory state (tests). */
 export function resetTelegramBotState(): void {
   recentUpdates.clear();
   chatHits.clear();
   chatQueues.clear();
 }
 
-/** Telegram re-delivers an update when a webhook call fails; handle each once. */
+// Telegram re-delivers an update when a webhook call fails.
 function isDuplicate(updateId: number): boolean {
   if (recentUpdates.has(updateId)) return true;
   recentUpdates.add(updateId);
@@ -100,7 +85,6 @@ function isDuplicate(updateId: number): boolean {
   return false;
 }
 
-/** Same per-minute budget as the web chat. Returns true when over the limit. */
 function isRateLimited(chatId: string, now: number): boolean {
   const hits = (chatHits.get(chatId) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
   hits.push(now);
@@ -108,11 +92,6 @@ function isRateLimited(chatId: string, now: number): boolean {
   return hits.length > config.chatRateLimitPerMinute;
 }
 
-// ---------------------------------------------------------------------------
-// Formatting
-// ---------------------------------------------------------------------------
-
-/** Plain-text answer with what was checked, the sources and the next step. */
 export function formatTurn(result: SupportTurnResult): string {
   const parts = [result.answer.trim()];
 
@@ -130,10 +109,6 @@ export function formatTurn(result: SupportTurnResult): string {
   return parts.join('\n\n');
 }
 
-// ---------------------------------------------------------------------------
-// Handling
-// ---------------------------------------------------------------------------
-
 function parseCommand(text: string): { command: string; args: string } | null {
   const match = /^\/([a-z_]+)(?:@\w+)?(?:\s+([\s\S]*))?$/i.exec(text.trim());
   return match ? { command: match[1]!.toLowerCase(), args: (match[2] ?? '').trim() } : null;
@@ -145,7 +120,6 @@ async function link(chatId: string, code: string): Promise<string> {
   return user ? TEXT.linked(user.name) : TEXT.badCode;
 }
 
-/** Messages from a chat that is not linked: general policy answers only. */
 async function answerAnonymously(question: string): Promise<string> {
   const trigger = detectEscalation(question);
   if (trigger) {
@@ -154,7 +128,7 @@ async function answerAnonymously(question: string): Promise<string> {
       : TEXT.needsLinkForPerson;
   }
 
-  // No user context: the assistant cannot read any account data.
+  // No user context, so no account data can be read.
   const result = await answerCustomerQuestion(question);
   return result.answer === NO_RELEVANT_EVIDENCE_ANSWER
     ? `${result.answer}\n\n${TEXT.generalOnly}`
@@ -176,7 +150,6 @@ async function handleText(chatId: string, text: string): Promise<string> {
   if (command) {
     switch (command.command) {
       case 'start':
-        // Deep links (t.me/<bot>?start=CODE) arrive as "/start CODE".
         if (command.args) return link(chatId, command.args);
         return user ? TEXT.welcomeLinked(user.name) : TEXT.welcomeUnlinked;
       case 'link':
@@ -210,7 +183,7 @@ async function handleText(chatId: string, text: string): Promise<string> {
 
   const conversationId = await currentTelegramConversation(user.id);
 
-  // Once a person has the conversation, messages go to them, not the assistant.
+  // Once handed over, messages go to the person, not the assistant.
   const ticket = await openTicketFor(conversationId);
   if (ticket) {
     await addTicketMessage({ id: user.id, role: 'CUSTOMER' }, ticket.id, text);
@@ -222,7 +195,6 @@ async function handleText(chatId: string, text: string): Promise<string> {
 
 async function processMessage(chatId: string, text: string | undefined): Promise<void> {
   if (isRateLimited(chatId, Date.now())) {
-    // Tell them once per window, then stay quiet.
     if (chatHits.get(chatId)!.length === config.chatRateLimitPerMinute + 1) {
       await sendMessage(chatId, TEXT.rateLimited);
     }
@@ -247,11 +219,7 @@ async function processMessage(chatId: string, text: string | undefined): Promise
   await sendMessage(chatId, reply);
 }
 
-/**
- * Handles one update from Telegram (webhook or polling). Resolves when the
- * reply has been sent; never rejects for a bad message. Messages from the same
- * chat are handled in the order they arrived.
- */
+/** Never rejects. Messages from one chat are handled in arrival order. */
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
   if (typeof update?.update_id !== 'number' || isDuplicate(update.update_id)) return;
 

@@ -1,7 +1,7 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from '@prisma/client';
 
-import { versionOf } from "./documents.service.js";
-import { assertEmbeddingDimensions } from "./embedding.validation.js";
+import { versionOf } from './documents.service.js';
+import { assertEmbeddingDimensions } from './embedding.validation.js';
 
 const prisma = new PrismaClient();
 
@@ -12,9 +12,13 @@ interface ChunkInput {
   embedding: number[];
 }
 
-async function insertChunks(tx: Prisma.TransactionClient, documentId: string, chunks: ChunkInput[]) {
+async function insertChunks(
+  tx: Prisma.TransactionClient,
+  documentId: string,
+  chunks: ChunkInput[],
+) {
   for (const chunk of chunks) {
-    const vector = `[${chunk.embedding.join(",")}]`;
+    const vector = `[${chunk.embedding.join(',')}]`;
 
     await tx.$executeRaw`
       INSERT INTO document_chunks
@@ -33,12 +37,7 @@ async function insertChunks(tx: Prisma.TransactionClient, documentId: string, ch
   }
 }
 
-/**
- * Replaces a document's content with a new version in one transaction, so
- * the assistant never sees a half-updated document: old chunks are removed,
- * new ones inserted, and the version number in metadata goes up by one.
- * Returns null when the document does not exist.
- */
+/** One transaction, so the assistant never sees a half-updated document. */
 export async function replaceKnowledgeDocument(
   id: string,
   input: {
@@ -72,7 +71,7 @@ export async function replaceKnowledgeDocument(
         source: input.source,
         mimeType: input.mimeType,
         checksum: input.checksum,
-        status: "READY",
+        status: 'READY',
         metadata: {
           characterCount: input.text.length,
           chunkCount: input.chunks.length,
@@ -90,7 +89,6 @@ export async function saveKnowledgeDocument(input: {
   source?: string;
   mimeType: string;
   text: string;
-  /** SHA-256 of the uploaded file, used to reject duplicate uploads. */
   checksum?: string;
   chunks: ChunkInput[];
   createdById?: string;
@@ -99,15 +97,14 @@ export async function saveKnowledgeDocument(input: {
     assertEmbeddingDimensions(chunk.embedding);
   }
 
- return prisma.$transaction(
-  async (tx: Prisma.TransactionClient) => {
+  return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const document = await tx.knowledgeDocument.create({
       data: {
         title: input.title,
         source: input.source,
         mimeType: input.mimeType,
         checksum: input.checksum,
-        status: "PROCESSING",
+        status: 'PROCESSING',
         createdById: input.createdById,
         metadata: {
           characterCount: input.text.length,
@@ -120,7 +117,7 @@ export async function saveKnowledgeDocument(input: {
 
     return tx.knowledgeDocument.update({
       where: { id: document.id },
-      data: { status: "READY" },
+      data: { status: 'READY' },
     });
   });
 }

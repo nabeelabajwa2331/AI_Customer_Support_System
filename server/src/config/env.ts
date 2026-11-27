@@ -1,23 +1,17 @@
 import { z } from 'zod';
 
-// Empty values (e.g. `KEY=` in a .env file) mean "not set".
+// `KEY=` in a .env file means "not set".
 const emptyToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 const provider = z.enum(['ollama', 'openai-compatible']);
 
-// Validated at startup so the rest of the code can rely on typed values.
 const envSchema = z
   .object({
     NODE_ENV: z.string().trim().default('development'),
-    // Port 5001 avoids a common local conflict with other apps using 5000.
     PORT: z.coerce.number().int().min(1).max(65535).default(5001),
-
-    // PostgreSQL connection string used by Prisma.
     DATABASE_URL: z.string().trim().min(1, 'DATABASE_URL is required'),
 
-    // Local Ollama server used for embeddings. The chat model is reserved for the
-    // later RAG chat layer.
     OLLAMA_BASE_URL: z
       .string()
       .trim()
@@ -33,7 +27,7 @@ const envSchema = z
       .trim()
       .min(1, 'OLLAMA_EMBEDDING_MODEL is required')
       .default('embeddinggemma'),
-    // The database column is vector(768), so every provider must return 768 values.
+    // Must match the vector(768) database column.
     EMBEDDING_DIMENSIONS: z.coerce
       .number()
       .int()
@@ -43,9 +37,7 @@ const envSchema = z
         message: 'EMBEDDING_DIMENSIONS must be 768 to match the database vector(768) column.',
       }),
 
-    // AI providers. "ollama" runs models locally; "openai-compatible" calls a
-    // hosted API (Groq, Gemini, OpenAI, ...). Chat and embeddings are separate
-    // because some providers (e.g. Groq) offer only one of them.
+    // Separate because some providers (e.g. Groq) offer only chat.
     CHAT_PROVIDER: z.preprocess(emptyToUndefined, provider.default('ollama')),
     EMBEDDING_PROVIDER: z.preprocess(emptyToUndefined, provider.default('ollama')),
 
@@ -76,8 +68,6 @@ const envSchema = z
       emptyToUndefined,
       z.string().trim().default('gemini-embedding-001'),
     ),
-    // Ask the provider for 768-dimension vectors. Disable only for a model that
-    // natively returns 768 and rejects the parameter.
     EMBEDDING_API_SEND_DIMENSIONS: z.preprocess(
       emptyToUndefined,
       z
@@ -87,8 +77,7 @@ const envSchema = z
     ),
     AI_API_TIMEOUT_MS: z.coerce.number().int().min(1).max(300_000).default(30_000),
 
-    // Browser origins allowed to call the API (comma-separated), e.g. the Vercel
-    // URL. Empty means same-origin only (local development uses the Vite proxy).
+    // Comma-separated; empty means same-origin only.
     CORS_ORIGINS: z.preprocess(
       emptyToUndefined,
       z
@@ -105,19 +94,13 @@ const envSchema = z
         }),
     ),
 
-    // Number of reverse proxies in front of the app (1 on Render), so rate
-    // limits see the real client IP. 0 = trust none (local development).
+    // Proxies in front of the app (1 on Render), so rate limits see real IPs.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1).max(300_000).default(30_000),
-    // Chat generation needs a longer limit than embeddings: loading the chat
-    // model from cold took ~25-35s on CPU-only hardware, which exceeded 30s.
+    // Loading the chat model from cold can take 25-35s on CPU.
     OLLAMA_CHAT_TIMEOUT_MS: z.coerce.number().int().min(1).max(300_000).default(120_000),
 
-    // Minimum retrieval similarity (1 - cosine distance) a chunk needs before the
-    // chat layer sends it to the model. Provisional value from a small evaluation;
-    // it filters clearly off-topic questions but does not prove answerability.
-    // An empty value falls back to the default instead of coercing to 0, which
-    // would silently disable the gate.
+    // Empty must not coerce to 0, which would disable the gate.
     CHAT_MIN_SIMILARITY: z.preprocess(
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z.coerce
@@ -127,12 +110,10 @@ const envSchema = z
         .default(0.4),
     ),
 
-    // Per-user limits for expensive routes. Raise temporarily for evaluation runs.
     CHAT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
     UPLOAD_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(10_000).default(20),
 
-    // OAuth client ID for "Continue with Google" (public, not a secret). Unset or
-    // empty disables Google sign-in.
+    // Unset disables Google sign-in.
     GOOGLE_CLIENT_ID: z.preprocess(
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z
@@ -145,9 +126,7 @@ const envSchema = z
         .optional(),
     ),
 
-    // Telegram bot (optional). The token comes from @BotFather; unset disables
-    // the Telegram channel. The webhook secret is sent back by Telegram on every
-    // update so the webhook can reject requests that did not come from Telegram.
+    // Unset disables the Telegram channel.
     TELEGRAM_BOT_TOKEN: z.preprocess(
       emptyToUndefined,
       z
@@ -167,7 +146,6 @@ const envSchema = z
         )
         .optional(),
     ),
-    // The bot's @username without "@", used for "Open in Telegram" links.
     TELEGRAM_BOT_USERNAME: z.preprocess(
       emptyToUndefined,
       z
@@ -178,14 +156,9 @@ const envSchema = z
         .optional(),
     ),
 
-    // JWT signing secret (>=32 chars).
     AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters'),
-
-    // Short-lived access token; refresh tokens are stored server-side and revocable.
     JWT_EXPIRES_IN: z.string().trim().default('15m'),
     REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
-
-    // bcrypt cost factor. 12 is a good 2020s default on modern hardware.
     BCRYPT_ROUNDS: z.coerce.number().int().min(10).max(15).default(12),
 
     LOG_LEVEL: z.string().trim().default('info'),
@@ -229,13 +202,13 @@ export type AiProvider = z.infer<typeof provider>;
 
 export interface HostedApiConfig {
   readonly baseUrl: string;
-  /** Only set when the provider is openai-compatible. Never log it. */
+  /** Never log it. */
   readonly apiKey: string | null;
   readonly timeoutMs: number;
 }
 
 export interface TelegramConfig {
-  /** Null when the Telegram channel is disabled. Never log it. */
+  /** Never log it. */
   readonly botToken: string | null;
   readonly webhookSecret: string | null;
   readonly botUsername: string | null;
@@ -254,9 +227,7 @@ export interface AppConfig {
   readonly ollamaChatTimeoutMs: number;
   readonly chatProvider: AiProvider;
   readonly embeddingProvider: AiProvider;
-  /** Model name for the active chat provider. */
   readonly chatModel: string;
-  /** Model name for the active embedding provider. */
   readonly embeddingModel: string;
   readonly chatApi: HostedApiConfig;
   readonly embeddingApi: HostedApiConfig & { sendDimensions: boolean };

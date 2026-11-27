@@ -1,8 +1,4 @@
-// One customer message, handled the same way on every channel (web chat,
-// Telegram, ...): hand sensitive cases to a person before any model runs,
-// otherwise answer from evidence with the conversation's history, and log the
-// turn for analytics and ticket transcripts. Channels only differ in how they
-// receive the message and present the result.
+// Shared by every channel (web chat, Telegram).
 import type { EscalationReason, TicketStatus } from '@prisma/client';
 
 import { escalationReply } from '../ai/answer-phrases.js';
@@ -15,7 +11,6 @@ import { outcomeFor, recordChat, shouldSuggestEscalation } from './chat-log.serv
 import { loadConversationHistory } from './conversation.service.js';
 import { escalateConversation } from './tickets.service.js';
 
-/** Placeholder answer stored in the ticket transcript for an escalated turn. */
 const ESCALATED_TRANSCRIPT_ANSWER = '(Handed to the support team without an automated answer.)';
 
 export type TurnEscalation =
@@ -32,25 +27,18 @@ export interface SupportTurnResult extends ChatAnswer {
 }
 
 export interface SupportTurnInput {
-  /** The authenticated customer. Account lookups are scoped to this id. */
   userId: string;
-  /** A conversation owned by `userId`. */
+  /** Must be owned by `userId`. */
   conversationId: string;
   question: string;
 }
 
-/**
- * Handles one customer message. Throws ESCALATION_FAILED (500) when a
- * sensitive case could not be handed over, and rethrows answer failures
- * (retrieval or model errors) after logging them as FAILED.
- */
 export async function handleSupportTurn(input: SupportTurnInput): Promise<SupportTurnResult> {
   const { userId, conversationId, question } = input;
   const started = performance.now();
   const elapsed = () => performance.now() - started;
 
-  // Security, safety, disputes, legal threats and "talk to a person" go to a
-  // human before any model is involved.
+  // Sensitive cases go to a person before any model is involved.
   const trigger = detectEscalation(question);
   if (trigger) {
     let escalation: Awaited<ReturnType<typeof escalateConversation>>;
@@ -104,8 +92,6 @@ export async function handleSupportTurn(input: SupportTurnInput): Promise<Suppor
 
   let result: ChatAnswer;
   try {
-    // Earlier turns let follow-ups ("has it shipped?") be understood. A
-    // history read failure only loses context; it never blocks the answer.
     const history = await loadConversationHistory(conversationId, MAX_HISTORY_TURNS).catch(
       () => [],
     );

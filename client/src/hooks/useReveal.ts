@@ -4,13 +4,7 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-/**
- * Sets `data-visible` on elements with `[data-reveal]` inside the returned ref
- * once they scroll into view. An attribute (not a class) is used because React
- * rewrites `className` on re-render, which would hide revealed elements again.
- * Without IntersectionObserver (or with reduced motion) everything is shown
- * immediately, so content is never hidden.
- */
+// An attribute, not a class: React rewrites `className` on re-render.
 export function useRevealOnScroll<T extends HTMLElement>() {
   const ref = useRef<T>(null);
 

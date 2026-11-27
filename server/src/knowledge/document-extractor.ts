@@ -11,8 +11,7 @@ export interface ExtractedDocument {
   fileName: string;
 }
 
-// Parser errors come from corrupt or mislabelled files: a client problem,
-// reported without the parser's internal message.
+// Corrupt or mislabelled files are a client problem; hide the parser's message.
 function unreadableDocument(): AppError {
   return new AppError(
     400,
@@ -25,8 +24,7 @@ export async function extractDocumentText(
   filePath: string,
   originalFileName?: string,
 ): Promise<ExtractedDocument> {
-  // Multer's temporary filename has no extension, so prefer
-  // the original uploaded filename when determining file type.
+  // Multer's temp filename has no extension.
   const fileName = originalFileName ? path.basename(originalFileName) : path.basename(filePath);
 
   const extension = path.extname(fileName).toLowerCase();

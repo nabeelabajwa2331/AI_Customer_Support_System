@@ -1,11 +1,6 @@
-// Human escalation: tickets, their message threads and the access rules.
-//
-// Access rules (enforced here, not only in routes):
-// - A customer sees and replies only to their own tickets. Anyone else's
-//   ticket is reported as "not found".
-// - Staff (ADMIN, SUPPORT_AGENT) see every ticket, including the staff-only
-//   `context` (why it was escalated and the customer's records at the time).
-// - Only staff change status, priority and assignment.
+// Access rules are enforced here, not only in routes: customers see only their
+// own tickets (others are "not found"), and only staff see `context` or change
+// status, priority and assignment.
 import type {
   ChatOutcome,
   EscalationReason,
@@ -37,14 +32,11 @@ export interface TranscriptEntry {
 
 export interface TicketContext {
   reasonText: string;
-  /** Escalated by the detector, or by the customer pressing "Talk to a person". */
   trigger: 'automatic' | 'customer';
-  /** The customer's orders and account at escalation time (same text the assistant sees). */
   accountSnapshot: string | null;
   accountFindings: InvestigationFinding[];
 }
 
-/** Most conversation turns copied into a ticket. */
 export const MAX_TRANSCRIPT_TURNS = 30;
 
 const UNRESOLVED_OUTCOMES: ChatOutcome[] = [
@@ -123,7 +115,6 @@ async function buildTranscript(conversationId: string): Promise<TranscriptEntry[
   }));
 }
 
-/** The customer's records and known service problems at escalation time, for the agent. Never throws. */
 async function snapshotAccount(customerId: string, transcriptText: string) {
   const investigation = await investigateAccount(customerId, transcriptText, new Date(), {
     orderNumbers: extractOrderNumbers(transcriptText),
@@ -144,13 +135,12 @@ async function snapshotAccount(customerId: string, transcriptText: string) {
 export interface EscalateInput {
   customerId: string;
   conversationId: string;
-  /** Null when the server should decide from the conversation (button press). */
+  /** Null lets the server decide from the conversation. */
   reason: EscalationReason | null;
   priority?: TicketPriority;
   trigger: 'automatic' | 'customer';
-  /** A turn that is not logged yet (automatic escalation happens before logging). */
+  /** A turn not logged yet: automatic escalation happens before logging. */
   pendingTurn?: { question: string; answer: string };
-  /** Optional message from the customer, added to the thread. */
   note?: string;
 }
 
@@ -160,11 +150,7 @@ export interface EscalationResult {
   alreadyOpen: boolean;
 }
 
-/**
- * Hands a conversation to staff. If the conversation already has an unresolved
- * ticket, the new question or note is added to that ticket instead of opening
- * a duplicate, and its priority is raised if this escalation is more serious.
- */
+/** Reuses the conversation's unresolved ticket (raising its priority) instead of opening a duplicate. */
 export async function escalateConversation(input: EscalateInput): Promise<EscalationResult> {
   const transcript = await buildTranscript(input.conversationId);
   if (input.pendingTurn) {
@@ -258,10 +244,6 @@ export async function escalateConversation(input: EscalateInput): Promise<Escala
   return { ticket: created, reason, alreadyOpen: false };
 }
 
-// ---------------------------------------------------------------------------
-// Reading and updating
-// ---------------------------------------------------------------------------
-
 export interface ListTicketsQuery {
   status?: TicketStatus;
   /** Staff only: "me" = assigned to the viewer, "none" = unassigned. */
@@ -284,7 +266,6 @@ export async function listTickets(viewer: Viewer, query: ListTicketsQuery) {
   const [tickets, total, statusGroups] = await Promise.all([
     prisma.ticket.findMany({
       where,
-      // Staff work the most urgent, longest-waiting tickets first; customers see newest first.
       orderBy: staff ? [{ priority: 'desc' }, { createdAt: 'asc' }] : [{ createdAt: 'desc' }],
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -379,8 +360,6 @@ export async function addTicketMessage(viewer: Viewer, id: string, body: string)
   const ticket = await findVisibleTicket(viewer, id);
   const staff = isStaff(viewer);
 
-  // A staff reply moves the ticket into progress and claims it if unassigned;
-  // a customer reply on a resolved ticket reopens it.
   const statusChange: Prisma.TicketUpdateInput = staff
     ? {
         ...(ticket.status === 'OPEN' ? { status: 'IN_PROGRESS' } : {}),
@@ -404,7 +383,6 @@ export async function addTicketMessage(viewer: Viewer, id: string, body: string)
 export interface UpdateTicketInput {
   status?: TicketStatus;
   priority?: TicketPriority;
-  /** A staff user's id, or null to unassign. */
   assignedToId?: string | null;
 }
 
@@ -452,13 +430,11 @@ export async function updateTicket(viewer: Viewer, id: string, input: UpdateTick
   });
 }
 
-/** Current status, or null when the ticket does not exist. */
 export async function getTicketStatus(id: string): Promise<TicketStatus | null> {
   const ticket = await prisma.ticket.findUnique({ where: { id }, select: { status: true } });
   return ticket?.status ?? null;
 }
 
-/** Staff members a ticket can be assigned to. */
 export function listStaff() {
   return prisma.user.findMany({
     where: { role: { in: ['ADMIN', 'SUPPORT_AGENT'] } },

@@ -1,13 +1,4 @@
-// Telegram bot setup and local testing.
-//
-//   npm run telegram -- webhook https://your-api.onrender.com   register the webhook (production)
-//   npm run telegram -- info                                    show the bot and webhook status
-//   npm run telegram -- delete-webhook                          stop sending updates to the webhook
-//   npm run telegram -- poll                                    run the bot locally, no public URL needed
-//
-// Needs TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET in server/.env (or the
-// environment). "poll" removes any webhook first, because Telegram delivers
-// updates either to a webhook or by polling, not both.
+// npm run telegram -- webhook <https://api-url> | info | delete-webhook | poll
 import 'dotenv/config';
 
 import { handleTelegramUpdate, type TelegramUpdate } from '../channels/telegram/telegram.bot.js';
@@ -92,8 +83,7 @@ async function poll(): Promise<void> {
       );
       for (const update of updates) {
         offset = update.update_id + 1;
-        // Not awaited: one slow answer must not hold up other chats. The bot
-        // keeps each chat's messages in order itself.
+        // Not awaited, so one slow answer does not hold up other chats.
         void handleTelegramUpdate(update);
       }
     } catch (error) {

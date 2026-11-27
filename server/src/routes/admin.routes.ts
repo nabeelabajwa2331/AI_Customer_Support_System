@@ -30,10 +30,10 @@ adminRouter.get('/ping', authenticate, authorize('ADMIN'), (_req, res) => {
   res.status(200).json({ success: true, message: 'pong (admin)' });
 });
 
-// ---- User management (administrators only) ----
-
 adminRouter.get('/users', authenticate, authorize('ADMIN'), async (req, res) => {
-  res.status(200).json({ success: true, ...(await listUsers(parse(listUsersQuerySchema, req.query))) });
+  res
+    .status(200)
+    .json({ success: true, ...(await listUsers(parse(listUsersQuerySchema, req.query))) });
 });
 
 adminRouter.patch(
@@ -52,8 +52,6 @@ adminRouter.delete('/users/:id', authenticate, authorize('ADMIN'), async (req, r
   await deleteUser(req.user!.id, userId(req));
   res.status(200).json({ success: true, message: 'User deleted' });
 });
-
-// ---- Analytics (all staff; user totals only for administrators) ----
 
 adminRouter.get(
   '/analytics',

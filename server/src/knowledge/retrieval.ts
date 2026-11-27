@@ -56,13 +56,7 @@ function resolveTopK(topK: number | undefined): number {
   return value;
 }
 
-/**
- * Finds the nearest READY document chunks for a natural-language query.
- *
- * The query is embedded with the configured Ollama adapter. Only the resulting
- * vector and the bounded top-k value are sent to PostgreSQL as parameters; the
- * query text is never included in SQL.
- */
+/** Only the vector and top-k reach SQL, as parameters; never the query text. */
 export async function retrieveKnowledge(
   query: string,
   options: RetrievalOptions = {},

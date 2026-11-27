@@ -1,12 +1,10 @@
-// Minimal Telegram Bot API client. Messages are sent as plain text (no
-// parse_mode), so model output can never be interpreted as Telegram markup.
-// Errors never include the request URL, because it contains the bot token.
+// Plain text only (no parse_mode), so model output is never read as markup.
+// Errors never include the request URL, which contains the bot token.
 import { telegramConfig } from './telegram.config.js';
 
 const API_BASE = 'https://api.telegram.org';
 const REQUEST_TIMEOUT_MS = 15_000;
 
-/** Telegram rejects messages longer than this. */
 export const MAX_MESSAGE_LENGTH = 4096;
 
 export class TelegramApiError extends Error {
@@ -37,7 +35,6 @@ export async function callTelegram<T>(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
-    // Deliberately not the original error: it can contain the URL.
     const reason =
       error instanceof Error && error.name === 'TimeoutError' ? 'timed out' : 'network error';
     throw new TelegramApiError(method, 0, reason);
@@ -55,7 +52,6 @@ export async function callTelegram<T>(
   return payload.result as T;
 }
 
-/** Splits text into Telegram-sized parts, preferring paragraph and line breaks. */
 export function splitMessage(text: string, limit = MAX_MESSAGE_LENGTH): string[] {
   const parts: string[] = [];
   let rest = text.trim();
@@ -84,7 +80,6 @@ export async function sendMessage(chatId: string, text: string): Promise<void> {
   }
 }
 
-/** Shows "typing..." while the answer is prepared. Best effort. */
 export async function sendTyping(chatId: string): Promise<void> {
   await callTelegram('sendChatAction', { chat_id: chatId, action: 'typing' }).catch(
     () => undefined,

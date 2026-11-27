@@ -1,10 +1,7 @@
-// Known service problems (operational evidence). Staff record and update them;
-// customers and the assistant read the unresolved ones.
 import { AppError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 import type { CreateIncidentInput, UpdateIncidentInput } from '../schemas/status.schemas.js';
 
-/** Most incidents a listing returns. */
 export const MAX_LISTED_INCIDENTS = 50;
 
 const publicSelect = {
@@ -21,7 +18,6 @@ const publicSelect = {
 
 const staffSelect = { ...publicSelect, createdBy: { select: { id: true, name: true } } } as const;
 
-/** Unresolved incidents for everyone; staff may also ask for resolved ones. */
 export function listIncidents(options: { staff: boolean; includeResolved: boolean }) {
   return prisma.serviceIncident.findMany({
     where: options.staff && options.includeResolved ? {} : { status: { not: 'RESOLVED' } },
@@ -62,7 +58,6 @@ export async function updateIncident(id: string, input: UpdateIncidentInput) {
       ...(input.status !== undefined
         ? {
             status: input.status,
-            // Resolving stamps the time once; reopening clears it.
             resolvedAt:
               input.status === 'RESOLVED'
                 ? current.status === 'RESOLVED'

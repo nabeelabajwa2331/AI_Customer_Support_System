@@ -96,12 +96,7 @@ export async function listUsers(query: UserListQuery): Promise<UserListResult> {
   };
 }
 
-/**
- * Changes another user's role. Administrators cannot change their own role,
- * and the last administrator can never be demoted, so the system always keeps
- * at least one admin. The new role applies on the user's next request, because
- * authentication reads the role from the database.
- */
+/** Admins cannot change their own role, and the last admin cannot be demoted. */
 export async function updateUserRole(
   actorId: string,
   userId: string,
@@ -124,18 +119,18 @@ export async function updateUserRole(
         }
       }
 
-      const updated = await tx.user.update({ where: { id: userId }, data: { role }, select: userSelect });
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: { role },
+        select: userSelect,
+      });
       return toSummary(updated);
     },
     { isolationLevel: 'Serializable' },
   );
 }
 
-/**
- * Deletes another user's account. Their sessions are removed with the account;
- * documents they uploaded and their question history stay, with the author
- * cleared, so the knowledge base and analytics are unaffected.
- */
+/** Uploaded documents and question history are kept, with the author cleared. */
 export async function deleteUser(actorId: string, userId: string): Promise<void> {
   if (actorId === userId) {
     throw forbidden('You cannot delete your own account here.');

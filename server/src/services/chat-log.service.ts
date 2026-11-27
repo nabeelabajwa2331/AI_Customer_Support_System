@@ -21,19 +21,11 @@ const UNRESOLVED_OUTCOMES: ChatOutcome[] = [
   'FAILED',
 ];
 
-/**
- * True when the customer should be offered a person: the assistant could not
- * answer or act, or part of their records could not be checked.
- */
 export function shouldSuggestEscalation(outcome: ChatOutcome, findings: LoggedFinding[]): boolean {
   return UNRESOLVED_OUTCOMES.includes(outcome) || findings.some((f) => f.status === 'unavailable');
 }
 
-/**
- * Classifies an answer from the facts the chat pipeline already guarantees:
- * no sources and no account lookup means the relevance gate answered without
- * the model, and the fixed phrases mark action requests and unanswered questions.
- */
+// No sources and no lookup means the relevance gate answered without the model.
 export function classifyOutcome(
   answer: string,
   sourceCount: number,
@@ -56,18 +48,13 @@ export interface ChatLogInput {
   result?: { answer: string; sources: LoggedSource[]; findings?: LoggedFinding[] };
 }
 
-/** Outcome for a result, as recordChat would store it. */
 export function outcomeFor(result: ChatLogInput['result']): ChatOutcome {
   if (!result) return 'FAILED';
   const investigations = new Set((result.findings ?? []).map((f) => f.step));
   return classifyOutcome(result.answer, result.sources.length, investigations.size);
 }
 
-/**
- * Records one question for staff analytics and ticket transcripts. Best
- * effort: a logging failure is reported in the server log but never changes
- * the customer's response. Returns the new row's id, or null if it failed.
- */
+/** Best effort: returns null instead of failing the customer's request. */
 export async function recordChat(input: ChatLogInput): Promise<string | null> {
   const sources = input.result?.sources ?? [];
   const findings = input.result?.findings ?? [];

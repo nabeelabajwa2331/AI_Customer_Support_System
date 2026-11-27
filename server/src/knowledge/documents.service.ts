@@ -3,7 +3,7 @@ import type { DocumentStatus } from '@prisma/client';
 import { AppError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 
-/** Document metadata safe for staff: never includes text, chunks, or embeddings. */
+/** Never includes text, chunks or embeddings. */
 export interface KnowledgeDocumentSummary {
   id: string;
   title: string;
@@ -12,7 +12,6 @@ export interface KnowledgeDocumentSummary {
   status: DocumentStatus;
   chunkCount: number;
   characterCount: number | null;
-  /** 1 for the original upload; +1 each time the file is replaced. */
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -54,7 +53,6 @@ function characterCountOf(metadata: unknown): number | null {
   return null;
 }
 
-/** Version number stored in a document's metadata (1 when absent). */
 export function versionOf(metadata: unknown): number {
   if (typeof metadata === 'object' && metadata !== null && 'version' in metadata) {
     const value = (metadata as { version: unknown }).version;
@@ -100,18 +98,13 @@ export async function getKnowledgeDocument(id: string): Promise<KnowledgeDocumen
   return toSummary(row);
 }
 
-/** Deletes the document; its chunks and embeddings cascade in the database. */
 export async function deleteKnowledgeDocument(id: string): Promise<void> {
   const { count } = await prisma.knowledgeDocument.deleteMany({ where: { id } });
 
   if (count === 0) throw documentNotFound();
 }
 
-/**
- * Checks a new version of document `id` before the costly embedding step:
- * 404 if the document is gone, 409 if the file is identical to the current
- * version or to another document.
- */
+// Checked before the costly embedding step.
 export async function assertReplaceable(id: string, checksum: string): Promise<void> {
   const target = await prisma.knowledgeDocument.findUnique({
     where: { id },
@@ -124,7 +117,6 @@ export async function assertReplaceable(id: string, checksum: string): Promise<v
   await assertNotDuplicate(checksum);
 }
 
-/** Throws 409 when a document with the same file checksum already exists. */
 export async function assertNotDuplicate(checksum: string): Promise<void> {
   const existing = await prisma.knowledgeDocument.findUnique({
     where: { checksum },

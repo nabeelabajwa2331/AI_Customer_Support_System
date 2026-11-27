@@ -1,7 +1,5 @@
-// Small models compare numbers unreliably (qwen2.5:3b answered that 10 days is
-// outside a 14-day window). This module does the arithmetic in code and states
-// the result as a plain fact. It never decides eligibility: whether the
-// comparison is relevant is still up to the model and the policy text.
+// Small models compare numbers unreliably, so day arithmetic is done here and
+// stated as a fact. It never decides eligibility.
 
 type DayUnit = 'calendar' | 'business';
 
@@ -91,9 +89,8 @@ function parsePolicyLimits(evidence: string): Limit[] {
   });
 }
 
-/** A whole number of calendar days that has elapsed, measured from a record. */
 export interface ElapsedDays {
-  /** Sentence subject, e.g. "Order ORD-10234 was placed". */
+  /** e.g. "Order ORD-10234 was placed" */
   label: string;
   days: number;
 }
@@ -103,13 +100,7 @@ export function daysAgo(days: number): string {
   return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-/**
- * Compares elapsed days from the customer's records (e.g. days since an order
- * was placed) with calendar-day limits in the policy evidence, e.g. "Order
- * ORD-10234 was placed 17 days ago, which is more than 14 calendar days."
- * Business-day limits are skipped: elapsed calendar days cannot be compared
- * with them without a holiday calendar.
- */
+// Business-day limits are skipped: comparing them needs a holiday calendar.
 export function buildElapsedDayChecks(elapsed: ElapsedDays[], evidence: string): string[] {
   const limits = parsePolicyLimits(evidence).filter((limit) => limit.unit === 'calendar');
 
@@ -121,12 +112,7 @@ export function buildElapsedDayChecks(elapsed: ElapsedDays[], evidence: string):
   );
 }
 
-/**
- * Returns plain-language comparisons between durations in the question and
- * "within N days" limits in the evidence, e.g. "10 days is within 14 calendar
- * days." Pairs with different day units, or where a month's length would change
- * the result, are skipped rather than guessed.
- */
+// Pairs with different units, or where month length matters, are skipped.
 export function buildDurationChecks(question: string, evidence: string): string[] {
   const durations = parseQuestionDurations(question);
   const limits = parsePolicyLimits(evidence);

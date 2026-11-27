@@ -1,5 +1,4 @@
-// Tells a customer on Telegram when staff reply to or resolve their request.
-// Best effort: a Telegram failure is logged and never affects the staff action.
+// Best effort: a Telegram failure never affects the staff action.
 import { prisma } from '../../lib/prisma.js';
 import { sendMessage } from './telegram.client.js';
 import { telegramEnabled } from './telegram.config.js';

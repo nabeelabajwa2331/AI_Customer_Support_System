@@ -18,8 +18,6 @@ export const statusRouter = Router();
 
 const isStaff = (req: Request) => req.user!.role === 'ADMIN' || req.user!.role === 'SUPPORT_AGENT';
 
-// Any signed-in user sees current problems; staff also see who recorded them
-// and, on request, resolved ones.
 statusRouter.get('/', authenticate, async (req, res) => {
   const parsed = listIncidentsQuerySchema.safeParse(req.query);
   if (!parsed.success) throw validationFailedFromZod(parsed.error);

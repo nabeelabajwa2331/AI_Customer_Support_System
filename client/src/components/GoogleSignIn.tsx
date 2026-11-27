@@ -60,14 +60,7 @@ interface GoogleSignInProps {
   text?: 'continue_with' | 'signup_with';
 }
 
-/**
- * Renders Google's official button when the backend has a client ID configured.
- * Renders nothing when Google sign-in is disabled, so no dead control is shown.
- *
- * The button is drawn by Google inside an iframe, so its appearance is set via
- * Google's options (theme, width, shape), not CSS. It is re-rendered to match
- * the app theme and the width of the form.
- */
+// Google draws the button in an iframe, so it is styled via options, not CSS.
 export function GoogleSignIn({ onCredential, onError, text = 'continue_with' }: GoogleSignInProps) {
   const { resolved: theme } = useTheme();
   const [clientId, setClientId] = useState<string | null>(null);
@@ -86,7 +79,6 @@ export function GoogleSignIn({ onCredential, onError, text = 'continue_with' }: 
       .catch(() => setClientId(null));
   }, []);
 
-  // Track the available width so the button always fills the form.
   useEffect(() => {
     const element = frame.current;
     if (!clientId || !element) return;

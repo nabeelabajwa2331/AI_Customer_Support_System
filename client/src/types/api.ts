@@ -1,4 +1,3 @@
-// Shapes returned by the backend (server/src). Keep in sync with the API.
 
 export type Role = 'CUSTOMER' | 'SUPPORT_AGENT' | 'ADMIN';
 
@@ -35,7 +34,6 @@ export interface ChatSource {
   };
 }
 
-/** One check the assistant made in the customer's own records. */
 export interface InvestigationFinding {
   step: 'order_lookup' | 'recent_orders' | 'account_summary' | 'service_status';
   status: 'found' | 'not_found' | 'unavailable';
@@ -162,7 +160,6 @@ export interface KnowledgeDocument {
   status: DocumentStatus;
   chunkCount: number;
   characterCount: number | null;
-  /** 1 for the original upload; absent from older servers. */
   version?: number;
   createdAt: string;
   updatedAt: string;
@@ -187,7 +184,6 @@ export interface TelegramLinkCode {
   code: string;
   expiresAt: string;
   botUsername: string | null;
-  /** Opens the bot with the code pre-filled; null when the bot name is not configured. */
   deepLink: string | null;
 }
 

@@ -33,12 +33,10 @@ function queryString(params: Record<string, string | number | undefined>): strin
   return suffix ? `?${suffix}` : '';
 }
 
-// Locally the Vite proxy serves /api. In production (Vercel) the API lives on
-// another host (Render), set at build time, e.g. https://my-api.onrender.com/api
+// Locally the Vite proxy serves /api; in production the API host is set at build time.
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/+$/, '');
 const REFRESH_KEY = 'support.refreshToken';
 
-/** Error with the backend's stable code, so screens can react to specific cases. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -51,9 +49,7 @@ export class ApiError extends Error {
   }
 }
 
-// The access token lives in memory only. The refresh token is kept in
-// localStorage so a page reload keeps the session; it is rotated on every use
-// and revoked on logout.
+// Access token in memory only; the rotating refresh token survives reloads.
 let accessToken: string | null = null;
 let refreshInFlight: Promise<AuthTokens | null> | null = null;
 let onSessionExpired: (() => void) | null = null;
@@ -103,7 +99,7 @@ async function parseError(response: Response): Promise<ApiError> {
   );
 }
 
-/** Exchanges the stored refresh token for a new pair. Concurrent callers share one request. */
+/** Concurrent callers share one request. */
 export function refreshSession(): Promise<AuthTokens | null> {
   const refreshToken = readRefreshToken();
   if (!refreshToken) return Promise.resolve(null);
@@ -158,7 +154,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   try {
     response = await send(path, options);
 
-    // An expired access token is refreshed once, then the request is retried.
     if (response.status === 401 && options.auth !== false && readRefreshToken()) {
       const tokens = await refreshSession();
       if (!tokens) {
@@ -211,7 +206,6 @@ export const api = {
   updateProfile: (name: string) =>
     request<{ user: User }>('/auth/me', { method: 'PATCH', body: { name } }).then((b) => b.user),
 
-  /** Returns a new session; every other session is signed out by the server. */
   changePassword: (currentPassword: string, newPassword: string) =>
     request<AuthTokens>('/auth/change-password', {
       method: 'POST',
@@ -230,7 +224,6 @@ export const api = {
       signal,
     }),
 
-  /** "Talk to a person": hands the conversation to the support team. */
   escalate: (conversationId: string, note?: string) =>
     request<EscalationResult>('/tickets', {
       method: 'POST',
@@ -271,7 +264,6 @@ export const api = {
     }).then((b) => b.document);
   },
 
-  /** Uploads a new version of an existing document; the old text stops being used. */
   replaceDocument: (id: string, file: File) => {
     const form = new FormData();
     form.append('file', file);

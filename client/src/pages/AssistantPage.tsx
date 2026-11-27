@@ -38,12 +38,10 @@ interface Message {
   escalation?: ChatEscalation;
 }
 
-/** One chat, as kept in sessionStorage. The server holds the real transcript. */
+/** The server holds the real transcript. */
 interface ChatState {
   messages: Message[];
-  /** Server conversation the next question continues; absent for a new chat. */
   conversationId?: string;
-  /** Support request opened from this conversation, if any. */
   ticket?: TicketRef;
 }
 
@@ -178,8 +176,6 @@ export function AssistantPage() {
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  // Known service problems, shown above the chat. Best effort: a failure just
-  // hides the notice (the assistant still checks status when asked).
   useEffect(() => {
     let cancelled = false;
     api
