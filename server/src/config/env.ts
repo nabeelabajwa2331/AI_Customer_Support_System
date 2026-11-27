@@ -145,6 +145,39 @@ const envSchema = z
         .optional(),
     ),
 
+    // Telegram bot (optional). The token comes from @BotFather; unset disables
+    // the Telegram channel. The webhook secret is sent back by Telegram on every
+    // update so the webhook can reject requests that did not come from Telegram.
+    TELEGRAM_BOT_TOKEN: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^\d+:[A-Za-z0-9_-]{30,}$/, 'TELEGRAM_BOT_TOKEN does not look like a bot token')
+        .optional(),
+    ),
+    TELEGRAM_WEBHOOK_SECRET: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .regex(
+          /^[A-Za-z0-9_-]{24,256}$/,
+          'TELEGRAM_WEBHOOK_SECRET must be 24-256 letters, digits, "_" or "-"',
+        )
+        .optional(),
+    ),
+    // The bot's @username without "@", used for "Open in Telegram" links.
+    TELEGRAM_BOT_USERNAME: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .transform((value) => value.replace(/^@/, ''))
+        .pipe(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'TELEGRAM_BOT_USERNAME is not valid'))
+        .optional(),
+    ),
+
     // JWT signing secret (>=32 chars).
     AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters'),
 
@@ -172,6 +205,13 @@ const envSchema = z
         message: 'EMBEDDING_API_KEY is required when EMBEDDING_PROVIDER=openai-compatible',
       });
     }
+    if (env.TELEGRAM_BOT_TOKEN && !env.TELEGRAM_WEBHOOK_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TELEGRAM_WEBHOOK_SECRET'],
+        message: 'TELEGRAM_WEBHOOK_SECRET is required when TELEGRAM_BOT_TOKEN is set',
+      });
+    }
   });
 
 const parsed = envSchema.safeParse(process.env);
@@ -192,6 +232,13 @@ export interface HostedApiConfig {
   /** Only set when the provider is openai-compatible. Never log it. */
   readonly apiKey: string | null;
   readonly timeoutMs: number;
+}
+
+export interface TelegramConfig {
+  /** Null when the Telegram channel is disabled. Never log it. */
+  readonly botToken: string | null;
+  readonly webhookSecret: string | null;
+  readonly botUsername: string | null;
 }
 
 export interface AppConfig {
@@ -219,6 +266,7 @@ export interface AppConfig {
   readonly chatRateLimitPerMinute: number;
   readonly uploadRateLimitPerHour: number;
   readonly googleClientId: string | null;
+  readonly telegram: TelegramConfig;
   readonly authSecret: string;
   readonly jwtExpiresIn: string;
   readonly refreshTokenTtlDays: number;
@@ -259,6 +307,11 @@ export const config: AppConfig = Object.freeze({
   chatRateLimitPerMinute: env.CHAT_RATE_LIMIT_PER_MINUTE,
   uploadRateLimitPerHour: env.UPLOAD_RATE_LIMIT_PER_HOUR,
   googleClientId: env.GOOGLE_CLIENT_ID ?? null,
+  telegram: Object.freeze({
+    botToken: env.TELEGRAM_BOT_TOKEN ?? null,
+    webhookSecret: env.TELEGRAM_WEBHOOK_SECRET ?? null,
+    botUsername: env.TELEGRAM_BOT_USERNAME ?? null,
+  }),
   authSecret: env.AUTH_SECRET,
   jwtExpiresIn: env.JWT_EXPIRES_IN,
   refreshTokenTtlDays: env.REFRESH_TOKEN_TTL_DAYS,

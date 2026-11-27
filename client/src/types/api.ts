@@ -37,7 +37,7 @@ export interface ChatSource {
 
 /** One check the assistant made in the customer's own records. */
 export interface InvestigationFinding {
-  step: 'order_lookup' | 'recent_orders' | 'account_summary';
+  step: 'order_lookup' | 'recent_orders' | 'account_summary' | 'service_status';
   status: 'found' | 'not_found' | 'unavailable';
   label: string;
 }
@@ -162,6 +162,8 @@ export interface KnowledgeDocument {
   status: DocumentStatus;
   chunkCount: number;
   characterCount: number | null;
+  /** 1 for the original upload; absent from older servers. */
+  version?: number;
   createdAt: string;
   updatedAt: string;
   createdBy: { id: string; name: string } | null;
@@ -172,6 +174,46 @@ export interface UploadedDocument {
   title: string;
   status: DocumentStatus;
   chunkCount: number;
+  version?: number;
+}
+
+export interface TelegramLinkStatus {
+  enabled: boolean;
+  botUsername: string | null;
+  linked: boolean;
+}
+
+export interface TelegramLinkCode {
+  code: string;
+  expiresAt: string;
+  botUsername: string | null;
+  /** Opens the bot with the code pre-filled; null when the bot name is not configured. */
+  deepLink: string | null;
+}
+
+export type IncidentImpact = 'DEGRADED' | 'PARTIAL_OUTAGE' | 'MAJOR_OUTAGE';
+export type IncidentStatus = 'INVESTIGATING' | 'IDENTIFIED' | 'MONITORING' | 'RESOLVED';
+
+export interface ServiceIncident {
+  id: string;
+  title: string;
+  message: string;
+  component: string | null;
+  impact: IncidentImpact;
+  status: IncidentStatus;
+  startedAt: string;
+  resolvedAt: string | null;
+  updatedAt: string;
+  /** Staff only. */
+  createdBy?: { id: string; name: string } | null;
+}
+
+export interface IncidentInput {
+  title: string;
+  message: string;
+  component?: string;
+  impact: IncidentImpact;
+  status?: Exclude<IncidentStatus, 'RESOLVED'>;
 }
 
 export interface SearchResult {

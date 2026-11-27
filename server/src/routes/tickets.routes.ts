@@ -16,11 +16,13 @@ import {
   type TicketMessageInput,
   type UpdateTicketBody,
 } from '../schemas/tickets.schemas.js';
+import { notifyResolved, notifyStaffReply } from '../channels/telegram/notify.js';
 import { ownsConversation } from '../services/conversation.service.js';
 import {
   addTicketMessage,
   escalateConversation,
   getTicket,
+  getTicketStatus,
   listStaff,
   listTickets,
   updateTicket,
@@ -67,9 +69,14 @@ ticketsRouter.get('/', authenticate, async (req, res) => {
 });
 
 // Declared before "/:id" so "staff" is not parsed as a ticket id.
-ticketsRouter.get('/staff', authenticate, authorize('ADMIN', 'SUPPORT_AGENT'), async (_req, res) => {
-  res.status(200).json({ success: true, staff: await listStaff() });
-});
+ticketsRouter.get(
+  '/staff',
+  authenticate,
+  authorize('ADMIN', 'SUPPORT_AGENT'),
+  async (_req, res) => {
+    res.status(200).json({ success: true, staff: await listStaff() });
+  },
+);
 
 ticketsRouter.get('/:id', authenticate, async (req, res) => {
   res.status(200).json({ success: true, ticket: await getTicket(viewer(req), ticketId(req)) });
@@ -82,8 +89,11 @@ ticketsRouter.post(
   validateBody(ticketMessageSchema),
   async (req, res) => {
     const { body } = req.body as TicketMessageInput;
-    const message = await addTicketMessage(viewer(req), ticketId(req), body);
+    const id = ticketId(req);
+    const message = await addTicketMessage(viewer(req), id, body);
     res.status(201).json({ success: true, message });
+    // After responding: a slow or failing Telegram never delays the agent.
+    if (message.authorRole !== 'CUSTOMER') void notifyStaffReply(id, body);
   },
 );
 
@@ -93,7 +103,10 @@ ticketsRouter.patch(
   authorize('ADMIN', 'SUPPORT_AGENT'),
   validateBody(updateTicketSchema),
   async (req, res) => {
-    const ticket = await updateTicket(viewer(req), ticketId(req), req.body as UpdateTicketBody);
+    const id = ticketId(req);
+    const before = await getTicketStatus(id);
+    const ticket = await updateTicket(viewer(req), id, req.body as UpdateTicketBody);
     res.status(200).json({ success: true, ticket });
+    if (ticket.status === 'RESOLVED' && before !== 'RESOLVED') void notifyResolved(id);
   },
 );

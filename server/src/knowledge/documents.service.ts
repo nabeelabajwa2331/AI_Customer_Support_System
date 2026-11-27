@@ -12,6 +12,8 @@ export interface KnowledgeDocumentSummary {
   status: DocumentStatus;
   chunkCount: number;
   characterCount: number | null;
+  /** 1 for the original upload; +1 each time the file is replaced. */
+  version: number;
   createdAt: Date;
   updatedAt: Date;
   createdBy: { id: string; name: string } | null;
@@ -52,6 +54,15 @@ function characterCountOf(metadata: unknown): number | null {
   return null;
 }
 
+/** Version number stored in a document's metadata (1 when absent). */
+export function versionOf(metadata: unknown): number {
+  if (typeof metadata === 'object' && metadata !== null && 'version' in metadata) {
+    const value = (metadata as { version: unknown }).version;
+    if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value;
+  }
+  return 1;
+}
+
 function toSummary(row: SummaryRow): KnowledgeDocumentSummary {
   return {
     id: row.id,
@@ -61,6 +72,7 @@ function toSummary(row: SummaryRow): KnowledgeDocumentSummary {
     status: row.status,
     chunkCount: row._count.chunks,
     characterCount: characterCountOf(row.metadata),
+    version: versionOf(row.metadata),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     createdBy: row.createdBy,
@@ -93,6 +105,23 @@ export async function deleteKnowledgeDocument(id: string): Promise<void> {
   const { count } = await prisma.knowledgeDocument.deleteMany({ where: { id } });
 
   if (count === 0) throw documentNotFound();
+}
+
+/**
+ * Checks a new version of document `id` before the costly embedding step:
+ * 404 if the document is gone, 409 if the file is identical to the current
+ * version or to another document.
+ */
+export async function assertReplaceable(id: string, checksum: string): Promise<void> {
+  const target = await prisma.knowledgeDocument.findUnique({
+    where: { id },
+    select: { checksum: true },
+  });
+  if (!target) throw documentNotFound();
+  if (target.checksum === checksum) {
+    throw new AppError(409, 'DOCUMENT_UNCHANGED', 'This file is identical to the current version.');
+  }
+  await assertNotDuplicate(checksum);
 }
 
 /** Throws 409 when a document with the same file checksum already exists. */

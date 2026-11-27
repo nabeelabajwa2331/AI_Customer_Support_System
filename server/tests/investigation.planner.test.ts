@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  FOLLOW_UP_LOOKBACK,
   MAX_ORDER_NUMBERS,
   extractOrderNumbers,
   isEmptyPlan,
@@ -50,6 +51,7 @@ describe('planInvestigation', () => {
       orderNumbers: [],
       recentOrders: true,
       account: false,
+      serviceStatus: false,
     });
   });
 
@@ -58,6 +60,7 @@ describe('planInvestigation', () => {
       orderNumbers: ['ORD-10234'],
       recentOrders: false,
       account: false,
+      serviceStatus: false,
     });
   });
 
@@ -75,5 +78,77 @@ describe('planInvestigation', () => {
     'What do I need to request a refund?',
   ])('does not read account data for a general policy question: %s', (question) => {
     expect(isEmptyPlan(planInvestigation(question))).toBe(true);
+  });
+});
+
+describe('planInvestigation service status', () => {
+  it.each([
+    'The checkout page keeps giving me an error',
+    'I get error code 502 when paying',
+    'The app is not working',
+    "The website won't load",
+    "I can't log in",
+    'I am unable to check out',
+    'Is the site down?',
+    'Payment keeps failing',
+    'The app crashed twice today',
+    'My payment was declined at checkout and checkout seems broken',
+  ])('checks known service problems when the customer reports one: %s', (question) => {
+    expect(planInvestigation(question).serviceStatus).toBe(true);
+  });
+
+  it.each([
+    'What is your refund policy?',
+    'Can I cancel my order?',
+    'How long does shipping take?',
+    'Where is my order?',
+    'Do you accept PayPal?',
+  ])('does not check service status for an ordinary question: %s', (question) => {
+    expect(planInvestigation(question).serviceStatus).toBe(false);
+  });
+
+  it('a status-only plan is not empty', () => {
+    expect(isEmptyPlan(planInvestigation('The site is down'))).toBe(false);
+  });
+});
+
+describe('planInvestigation follow-ups', () => {
+  it('carries the order named in the previous question into "has it shipped?"', () => {
+    expect(planInvestigation('Has it shipped yet?', ['Where is ORD-10234?'])).toEqual({
+      orderNumbers: ['ORD-10234'],
+      recentOrders: false,
+      account: false,
+      serviceStatus: false,
+    });
+  });
+
+  it('prefers the most recent earlier question that named an order', () => {
+    const earlier = ['Where is ORD-11111?', 'And ORD-22222?', 'How do refunds work?'];
+    expect(planInvestigation('Can I return that one?', earlier).orderNumbers).toEqual([
+      'ORD-22222',
+    ]);
+  });
+
+  it(`looks back at most ${FOLLOW_UP_LOOKBACK} questions`, () => {
+    const earlier = ['Where is ORD-11111?', 'How do refunds work?', 'What about shipping?'];
+    expect(planInvestigation('Has it shipped?', earlier).orderNumbers).toEqual([]);
+  });
+
+  it('an order named in the current question wins over earlier ones', () => {
+    expect(
+      planInvestigation('Has ORD-33333 shipped?', ['Where is ORD-10234?']).orderNumbers,
+    ).toEqual(['ORD-33333']);
+  });
+
+  it('does not carry an order into a question with no reference to it', () => {
+    expect(
+      isEmptyPlan(planInvestigation('What is your refund policy?', ['Where is ORD-10234?'])),
+    ).toBe(true);
+  });
+
+  it('without history, behaves exactly as before', () => {
+    expect(planInvestigation('Has it shipped yet?')).toEqual(
+      planInvestigation('Has it shipped yet?', []),
+    );
   });
 });

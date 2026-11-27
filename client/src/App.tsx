@@ -16,6 +16,7 @@ import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { StatusPage } from './pages/StatusPage';
 import { TicketDetailPage } from './pages/TicketDetailPage';
 import { TicketsPage } from './pages/TicketsPage';
 import { UsersPage } from './pages/UsersPage';
@@ -77,6 +78,14 @@ export function AppRoutes() {
           element={
             <RequireAuth roles={STAFF_ROLES}>
               <KnowledgePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="status"
+          element={
+            <RequireAuth roles={STAFF_ROLES}>
+              <StatusPage />
             </RequireAuth>
           }
         />

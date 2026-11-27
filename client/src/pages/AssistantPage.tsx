@@ -20,7 +20,13 @@ import { useAuth } from '../auth/AuthContext';
 import { Avatar } from '../components/Avatar';
 import { ApiError, api } from '../lib/api';
 import { formatPercent } from '../lib/format';
-import type { ChatEscalation, ChatSource, InvestigationFinding, TicketRef } from '../types/api';
+import type {
+  ChatEscalation,
+  ChatSource,
+  InvestigationFinding,
+  ServiceIncident,
+  TicketRef,
+} from '../types/api';
 
 interface Message {
   id: string;
@@ -154,6 +160,7 @@ export function AssistantPage() {
   const [pending, setPending] = useState(false);
   const [escalating, setEscalating] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [incidents, setIncidents] = useState<ServiceIncident[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<AbortController | null>(null);
@@ -170,6 +177,21 @@ export function AssistantPage() {
   }, [messages, busy]);
 
   useEffect(() => () => controller.current?.abort(), []);
+
+  // Known service problems, shown above the chat. Best effort: a failure just
+  // hides the notice (the assistant still checks status when asked).
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listIncidents()
+      .then((list) => {
+        if (!cancelled) setIncidents(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function push(message: Omit<Message, 'id' | 'at'>) {
     setMessages((current) => [
@@ -281,6 +303,26 @@ export function AssistantPage() {
           </div>
         ) : null}
       </div>
+
+      {incidents.length > 0 ? (
+        <div className="incident-notice" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <div>
+            <strong>
+              {incidents.length === 1 ? 'Known problem' : `${incidents.length} known problems`} right now
+            </strong>
+            <ul>
+              {incidents.map((incident) => (
+                <li key={incident.id}>
+                  <span className="incident-notice-title">{incident.title}</span>
+                  {' — '}
+                  {incident.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
 
       <div className="chat-panel">
         <div className="message-list" ref={listRef} aria-live="polite">

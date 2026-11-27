@@ -133,7 +133,7 @@ describe('investigateAccount', () => {
 
     const result = await investigateAccount(alice.id, 'What is your refund policy?', NOW);
 
-    expect(result).toEqual({ findings: [], evidence: null, elapsed: [] });
+    expect(result).toEqual({ findings: [], evidence: null, statusEvidence: null, elapsed: [] });
   });
 
   it('describes a named order with dates, status, tracking and refunds', async () => {
@@ -165,7 +165,11 @@ describe('investigateAccount', () => {
     const missing = await investigateAccount(alice.id, 'Where is ORD-99999?', NOW);
 
     expect(owned.findings).toEqual([
-      { step: 'order_lookup', status: 'not_found', label: 'Order ORD-20001 not found on your account' },
+      {
+        step: 'order_lookup',
+        status: 'not_found',
+        label: 'Order ORD-20001 not found on your account',
+      },
     ]);
     expect(owned.evidence?.replace('20001', 'X')).toBe(missing.evidence?.replace('99999', 'X'));
     expect(owned.evidence).not.toContain('Headphones');
@@ -179,7 +183,11 @@ describe('investigateAccount', () => {
     expect(empty.evidence).toContain('This customer has no orders on their account.');
 
     await createOrder(alice.id, 'ORD-10001');
-    await createOrder(alice.id, 'ORD-10002', { status: 'SHIPPED', deliveredAt: null, placedAt: ago(2) });
+    await createOrder(alice.id, 'ORD-10002', {
+      status: 'SHIPPED',
+      deliveredAt: null,
+      placedAt: ago(2),
+    });
 
     const two = await investigateAccount(alice.id, 'Where is my order?', NOW);
     expect(two.findings[0]?.label).toBe('Checked your 2 most recent orders');
@@ -195,6 +203,70 @@ describe('investigateAccount', () => {
     expect(result.elapsed).toEqual([]);
   });
 
+  it('reports known service problems when the customer describes one', async () => {
+    await prisma.serviceIncident.create({
+      data: {
+        title: 'Card payments failing',
+        message: 'Some card payments fail at checkout. PayPal still works.',
+        component: 'Checkout',
+        impact: 'PARTIAL_OUTAGE',
+        status: 'IDENTIFIED',
+        startedAt: ago(0),
+      },
+    });
+    await prisma.serviceIncident.create({
+      data: { title: 'Old problem', message: 'Fixed.', status: 'RESOLVED', resolvedAt: ago(1) },
+    });
+
+    const result = await investigateAccount(alice.id, 'Checkout keeps giving me an error', NOW);
+
+    expect(result.findings).toEqual([
+      {
+        step: 'service_status',
+        status: 'found',
+        label: 'Checked service status (1 known problem)',
+      },
+    ]);
+    // No account records were read, so there is no account section.
+    expect(result.evidence).toBeNull();
+    expect(result.statusEvidence).toContain('Known problem: Card payments failing');
+    expect(result.statusEvidence).toContain('- Impact: Partial outage');
+    expect(result.statusEvidence).toContain('- Status: Cause identified, fix in progress');
+    expect(result.statusEvidence).toContain('- Affected area: Checkout');
+    expect(result.statusEvidence).toContain('PayPal still works.');
+    expect(result.statusEvidence).not.toContain('Old problem');
+  });
+
+  it('says no problems are reported without claiming the service works', async () => {
+    const result = await investigateAccount(alice.id, 'The app is not working', NOW);
+
+    expect(result.findings).toEqual([
+      {
+        step: 'service_status',
+        status: 'not_found',
+        label: 'Checked service status (no known problems)',
+      },
+    ]);
+    expect(result.statusEvidence).toContain('No service problems are currently reported.');
+    expect(result.statusEvidence).toContain('does not prove the service is working');
+  });
+
+  it('reports an unreachable status system as unknown', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(prisma.serviceIncident, 'findMany').mockRejectedValue(new Error('down'));
+
+    const result = await investigateAccount(alice.id, 'Is the site down?', NOW);
+
+    expect(result.findings).toEqual([
+      {
+        step: 'service_status',
+        status: 'unavailable',
+        label: "Couldn't check service status right now",
+      },
+    ]);
+    expect(result.statusEvidence).toContain('could not be reached');
+  });
+
   it('reports an unreachable database as unknown instead of "no orders"', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(prisma.order, 'findMany').mockRejectedValue(
@@ -204,7 +276,11 @@ describe('investigateAccount', () => {
     const result = await investigateAccount(alice.id, 'Where is my order?', NOW);
 
     expect(result.findings).toEqual([
-      { step: 'recent_orders', status: 'unavailable', label: "Couldn't check your orders right now" },
+      {
+        step: 'recent_orders',
+        status: 'unavailable',
+        label: "Couldn't check your orders right now",
+      },
     ]);
     expect(result.evidence).toContain('could not be reached');
     expect(result.evidence).not.toContain('no orders');

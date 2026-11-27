@@ -19,7 +19,71 @@ the policy documents. How it works:
 - Each answer returns `findings` (what was checked), which are shown in the chat
   and logged in `chat_logs.investigations`.
 
-To try it locally, give an existing account some demo orders and refunds:
+## Channels: web chat and Telegram
+
+Both channels use the same decision logic
+(`server/src/services/support-turn.service.ts`): automatic hand-over for
+sensitive messages, evidence-based answers with conversation history, and
+logging. Channels differ only in how messages arrive and are shown.
+
+**Telegram** (`server/src/channels/telegram/`):
+
+- A chat is anonymous until the customer links it with a one-time code from
+  **Settings → Telegram** (single use, expires after 10 minutes, stored only as
+  a hash). Unlinked chats get general policy answers only: no account data is
+  read and nothing is handed over in their name.
+- Linked chats get the full assistant: their own orders and refunds, service
+  status, follow-ups, and hand-over. Commands: `/new` (new conversation),
+  `/human [message]` (talk to a person), `/unlink`, `/help`.
+- After a hand-over, messages go into the support request instead of the
+  assistant, and staff replies and "resolved" notices are sent to the chat.
+- Only private chats are served. Webhook requests must carry
+  `TELEGRAM_WEBHOOK_SECRET`; duplicates are ignored, and each chat has the same
+  per-minute limit as the web chat.
+- Setup: `.env.example` and `docs/DEPLOYMENT.md` (section 6). Locally:
+  `npm run telegram -- poll`.
+
+## Conversation context
+
+Follow-up questions are understood in the context of the same conversation:
+
+- `POST /api/chat` reads the last 4 answered turns of the conversation from the
+  server's own `chat_logs` (never from the browser) and gives them to the model
+  as earlier messages. Facts must still come from the evidence in the latest
+  message; earlier answers are context only.
+- "Has it shipped?" after "Where is ORD-10234?" looks up ORD-10234: the planner
+  carries order numbers from the last 2 questions when the new question refers
+  back ("it", "that one"). Lookups stay scoped to the signed-in customer.
+- If a short follow-up ("what about express?") matches no policy on its own,
+  retrieval is retried once with the previous question included.
+
+## Service status (operational evidence)
+
+Staff record known problems under **Service status** (`/status`). When a
+customer reports an error or outage ("checkout keeps failing", "the site is
+down"), the planner adds a `service_status` step and the assistant gets a
+SERVICE STATUS section listing unresolved incidents, or a note that none are
+reported (which it must not treat as proof the service works).
+
+- Customers see active problems above the assistant chat.
+- Ticket snapshots include the service status at escalation time.
+- API: `GET /api/status` (any signed-in user; staff may add
+  `?include=resolved`), `POST /api/status/incidents` and
+  `PATCH /api/status/incidents/:id` (staff only).
+
+## Keeping knowledge current
+
+Admins can upload a new version of a document (`PUT /api/knowledge/documents/:id/file`,
+or the upload icon on each row of the Knowledge Base). Old passages are
+replaced in a single transaction, so the assistant never mixes versions, and
+the version number shown in the list goes up. An identical file is rejected
+(`DOCUMENT_UNCHANGED`). Questions the assistant could not answer appear in the
+Overview analytics, which shows where documentation needs updating.
+
+If retrieved passages contradict each other, the assistant is instructed to
+say so and show both, rather than pick one.
+
+To try account investigation locally, give an existing account some demo orders and refunds:
 
 ```bash
 cd server

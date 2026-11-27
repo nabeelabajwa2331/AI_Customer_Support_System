@@ -123,14 +123,22 @@ async function buildTranscript(conversationId: string): Promise<TranscriptEntry[
   }));
 }
 
-/** The customer's records at escalation time, for the agent. Never throws. */
+/** The customer's records and known service problems at escalation time, for the agent. Never throws. */
 async function snapshotAccount(customerId: string, transcriptText: string) {
   const investigation = await investigateAccount(customerId, transcriptText, new Date(), {
     orderNumbers: extractOrderNumbers(transcriptText),
     recentOrders: true,
     account: true,
+    serviceStatus: true,
   });
-  return { accountSnapshot: investigation.evidence, accountFindings: investigation.findings };
+  const parts = [
+    investigation.evidence,
+    investigation.statusEvidence ? `Service status\n${investigation.statusEvidence}` : null,
+  ].filter((part): part is string => Boolean(part));
+  return {
+    accountSnapshot: parts.length > 0 ? parts.join('\n\n') : null,
+    accountFindings: investigation.findings,
+  };
 }
 
 export interface EscalateInput {
@@ -442,6 +450,12 @@ export async function updateTicket(viewer: Viewer, id: string, input: UpdateTick
       assignedTo: person,
     },
   });
+}
+
+/** Current status, or null when the ticket does not exist. */
+export async function getTicketStatus(id: string): Promise<TicketStatus | null> {
+  const ticket = await prisma.ticket.findUnique({ where: { id }, select: { status: true } });
+  return ticket?.status ?? null;
 }
 
 /** Staff members a ticket can be assigned to. */

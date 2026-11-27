@@ -1,4 +1,4 @@
-import { Eye, EyeOff, KeyRound, LogOut, Monitor, Moon, Palette, Sun, UserRound } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogOut, Monitor, Moon, Palette, Send, Sun, UserRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -15,12 +15,14 @@ import { ApiError, api } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemePreference } from '../theme/ThemeContext';
+import type { TelegramLinkCode, TelegramLinkStatus } from '../types/api';
 
-type Tab = 'profile' | 'security' | 'appearance';
+type Tab = 'profile' | 'security' | 'telegram' | 'appearance';
 
 const TABS: Array<{ id: Tab; label: string; icon: LucideIcon }> = [
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'security', label: 'Security', icon: KeyRound },
+  { id: 'telegram', label: 'Telegram', icon: Send },
   { id: 'appearance', label: 'Appearance', icon: Palette },
 ];
 
@@ -266,6 +268,137 @@ function SecurityTab() {
   );
 }
 
+function TelegramTab() {
+  const toast = useToast();
+  const [status, setStatus] = useState<TelegramLinkStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState<TelegramLinkCode | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    try {
+      setStatus(await api.telegramStatus());
+      setError(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load the Telegram status.');
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  // While a code is shown, check every few seconds whether it was used.
+  useEffect(() => {
+    if (!code || status?.linked) return;
+    const timer = window.setInterval(() => {
+      api
+        .telegramStatus()
+        .then((next) => {
+          setStatus(next);
+          if (next.linked) {
+            setCode(null);
+            toast.success('Telegram connected', 'You can now ask the assistant from Telegram.');
+          }
+        })
+        .catch(() => undefined);
+    }, 4_000);
+    return () => window.clearInterval(timer);
+  }, [code, status?.linked, toast]);
+
+  async function createCode() {
+    setBusy(true);
+    try {
+      setCode(await api.createTelegramLinkCode());
+    } catch (err) {
+      toast.error('Could not create a code', err instanceof ApiError ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect() {
+    setBusy(true);
+    try {
+      await api.unlinkTelegram();
+      toast.success('Telegram disconnected', 'The bot can no longer see your orders.');
+      await refresh();
+    } catch (err) {
+      toast.error('Could not disconnect', err instanceof ApiError ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const botName = status?.botUsername ? `@${status.botUsername}` : 'our Telegram bot';
+
+  return (
+    <div className="settings-panel">
+      <section className="card form-card">
+        <div className="form-card-head">
+          <h2>Telegram</h2>
+          <p className="muted">
+            Ask the same assistant from Telegram, and get replies from the support team there.
+          </p>
+        </div>
+
+        {error ? <Alert tone="error">{error}</Alert> : null}
+        {status === null && !error ? <Spinner /> : null}
+
+        {status && !status.enabled ? (
+          <Alert tone="info">Telegram isn't set up on this server yet.</Alert>
+        ) : null}
+
+        {status?.enabled && status.linked ? (
+          <>
+            <Alert tone="success">Your account is connected to Telegram.</Alert>
+            <div className="form-actions start">
+              <button type="button" className="button button-secondary" onClick={() => void disconnect()} disabled={busy}>
+                {busy ? <Spinner size="sm" /> : null} Disconnect Telegram
+              </button>
+            </div>
+          </>
+        ) : null}
+
+        {status?.enabled && !status.linked && !code ? (
+          <div className="form-actions start">
+            <button type="button" className="button button-primary" onClick={() => void createCode()} disabled={busy}>
+              {busy ? <Spinner size="sm" /> : <Send size={15} aria-hidden="true" />} Connect Telegram
+            </button>
+          </div>
+        ) : null}
+
+        {status?.enabled && !status.linked && code ? (
+          <div className="telegram-code">
+            {code.deepLink ? (
+              <>
+                <p>Open the bot and press Start. Your account is linked automatically.</p>
+                <a className="button button-primary" href={code.deepLink} target="_blank" rel="noreferrer">
+                  <Send size={15} aria-hidden="true" /> Open in Telegram
+                </a>
+                <p className="muted small">Or send this message to {botName} yourself:</p>
+              </>
+            ) : (
+              <p>Send this message to {botName}:</p>
+            )}
+            <code className="telegram-code-value">/link {code.code}</code>
+            <p className="muted small">
+              The code works once and expires at{' '}
+              {new Date(code.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}.
+              This page updates when you're connected.
+            </p>
+            <div className="form-actions start">
+              <button type="button" className="button button-ghost" onClick={() => setCode(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
 const THEMES: Array<{ id: ThemePreference; label: string; icon: LucideIcon; hint: string }> = [
   { id: 'light', label: 'Light', icon: Sun, hint: 'Bright and crisp' },
   { id: 'dark', label: 'Dark', icon: Moon, hint: 'Easy on the eyes' },
@@ -334,6 +467,7 @@ export function SettingsPage() {
         <div role="tabpanel">
           {tab === 'profile' ? <ProfileTab /> : null}
           {tab === 'security' ? <SecurityTab /> : null}
+          {tab === 'telegram' ? <TelegramTab /> : null}
           {tab === 'appearance' ? <AppearanceTab /> : null}
         </div>
       </div>

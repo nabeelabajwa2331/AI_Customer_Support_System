@@ -5,16 +5,15 @@ import type { OrderStatus, RefundStatus } from '@prisma/client';
 
 import { daysAgo } from '../ai/duration-check.js';
 import type { ElapsedDays } from '../ai/duration-check.js';
-import {
-  findOwnOrder,
-  getOwnAccountSummary,
-  listOwnRecentOrders,
-} from './account.tools.js';
+import { findOwnOrder, getOwnAccountSummary, listOwnRecentOrders } from './account.tools.js';
 import type { AccountSummary, OrderRecord, RefundRecord } from './account.tools.js';
 import { isEmptyPlan, planInvestigation } from './planner.js';
 import type { InvestigationPlan } from './planner.js';
+import { listActiveIncidents } from './status.tools.js';
+import type { IncidentRecord } from './status.tools.js';
 
-export type InvestigationStep = 'order_lookup' | 'recent_orders' | 'account_summary';
+export type InvestigationStep =
+  'order_lookup' | 'recent_orders' | 'account_summary' | 'service_status';
 
 export interface InvestigationFinding {
   step: InvestigationStep;
@@ -25,8 +24,10 @@ export interface InvestigationFinding {
 
 export interface Investigation {
   findings: InvestigationFinding[];
-  /** Body of the ACCOUNT INFORMATION section; null when nothing was checked. */
+  /** Body of the ACCOUNT INFORMATION section; null when no records were checked. */
   evidence: string | null;
+  /** Body of the SERVICE STATUS section; null when service status was not checked. */
+  statusEvidence?: string | null;
   /** Elapsed days from the records, for code-computed policy-window checks. */
   elapsed: ElapsedDays[];
 }
@@ -34,8 +35,22 @@ export interface Investigation {
 export const EMPTY_INVESTIGATION: Investigation = Object.freeze({
   findings: [],
   evidence: null,
+  statusEvidence: null,
   elapsed: [],
 }) as Investigation;
+
+const IMPACT_TEXT: Record<IncidentRecord['impact'], string> = {
+  DEGRADED: 'Degraded performance',
+  PARTIAL_OUTAGE: 'Partial outage',
+  MAJOR_OUTAGE: 'Major outage',
+};
+
+const INCIDENT_STATUS_TEXT: Record<IncidentRecord['status'], string> = {
+  INVESTIGATING: 'Investigating the cause',
+  IDENTIFIED: 'Cause identified, fix in progress',
+  MONITORING: 'Fix applied, being monitored',
+  RESOLVED: 'Resolved',
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -95,7 +110,10 @@ function describeOrder(order: OrderRecord, now: Date): string {
   if (order.trackingNumber) lines.push(`- Tracking number: ${order.trackingNumber}`);
   if (order.items.length > 0) {
     const items = order.items
-      .map((item) => `${item.quantity} x ${item.name} (${money(item.unitPriceCents, order.currency)} each)`)
+      .map(
+        (item) =>
+          `${item.quantity} x ${item.name} (${money(item.unitPriceCents, order.currency)} each)`,
+      )
       .join(', ');
     lines.push(`- Items: ${items}`);
   }
@@ -132,6 +150,18 @@ function describeAccount(account: AccountSummary, now: Date): string {
   ].join('\n');
 }
 
+function describeIncident(incident: IncidentRecord, now: Date): string {
+  const lines = [
+    `Known problem: ${incident.title}`,
+    `- Impact: ${IMPACT_TEXT[incident.impact]}`,
+    `- Status: ${INCIDENT_STATUS_TEXT[incident.status]}`,
+    `- Started: ${when(incident.startedAt, now)}`,
+  ];
+  if (incident.component) lines.push(`- Affected area: ${incident.component}`);
+  lines.push(`- Notice for customers: ${incident.message}`);
+  return lines.join('\n');
+}
+
 const UNAVAILABLE_NOTE =
   'The account system could not be reached for this part, so these details are unknown. Do not guess them.';
 
@@ -164,7 +194,11 @@ export async function investigateAccount(
     try {
       const order = await findOwnOrder(userId, orderNumber);
       if (order) {
-        findings.push({ step: 'order_lookup', status: 'found', label: `Checked order ${orderNumber}` });
+        findings.push({
+          step: 'order_lookup',
+          status: 'found',
+          label: `Checked order ${orderNumber}`,
+        });
         sections.push(describeOrder(order, now));
         elapsed.push(...orderElapsed(order, now));
       } else {
@@ -241,9 +275,41 @@ export async function investigateAccount(
     }
   }
 
+  let statusEvidence: string | null = null;
+  if (plan.serviceStatus) {
+    try {
+      const incidents = await listActiveIncidents();
+      findings.push({
+        step: 'service_status',
+        status: incidents.length > 0 ? 'found' : 'not_found',
+        label:
+          incidents.length === 0
+            ? 'Checked service status (no known problems)'
+            : `Checked service status (${incidents.length} known ${incidents.length === 1 ? 'problem' : 'problems'})`,
+      });
+      statusEvidence =
+        incidents.length === 0
+          ? 'No service problems are currently reported. This does not prove the service is working for this customer.'
+          : incidents.map((incident) => describeIncident(incident, now)).join('\n\n');
+    } catch (error) {
+      logFailure('service_status', error);
+      findings.push({
+        step: 'service_status',
+        status: 'unavailable',
+        label: "Couldn't check service status right now",
+      });
+      statusEvidence =
+        'The status system could not be reached, so it is unknown whether there is a known service problem. Do not guess.';
+    }
+  }
+
   return {
     findings,
-    evidence: [`Today's date: ${dateFormat.format(now)}.`, ...sections].join('\n\n'),
+    evidence:
+      sections.length > 0
+        ? [`Today's date: ${dateFormat.format(now)}.`, ...sections].join('\n\n')
+        : null,
+    statusEvidence,
     elapsed,
   };
 }

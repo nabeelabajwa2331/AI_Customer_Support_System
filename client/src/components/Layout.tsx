@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Activity,
   BookOpen,
   Bot,
   ChevronDown,
@@ -38,6 +39,7 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
       { to: '/assistant', label: 'AI Assistant', icon: Bot },
       { to: '/tickets', label: 'My requests', icon: LifeBuoy, roles: ['CUSTOMER'] },
       { to: '/knowledge', label: 'Knowledge Base', icon: BookOpen, roles: STAFF_ROLES },
+      { to: '/status', label: 'Service status', icon: Activity, roles: STAFF_ROLES },
     ],
   },
   { title: 'Administration', items: [{ to: '/users', label: 'Users', icon: Users, roles: ['ADMIN'] }] },

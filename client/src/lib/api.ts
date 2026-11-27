@@ -5,10 +5,15 @@ import type {
   ChatAnswer,
   EscalationResult,
   HealthStatus,
+  IncidentInput,
+  IncidentStatus,
   KnowledgeDocument,
   Role,
   SearchResult,
+  ServiceIncident,
   StaffMember,
+  TelegramLinkCode,
+  TelegramLinkStatus,
   TicketDetail,
   TicketList,
   TicketMessage,
@@ -265,6 +270,43 @@ export const api = {
       body: form,
     }).then((b) => b.document);
   },
+
+  /** Uploads a new version of an existing document; the old text stops being used. */
+  replaceDocument: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ document: UploadedDocument }>(
+      `/knowledge/documents/${encodeURIComponent(id)}/file`,
+      { method: 'PUT', body: form },
+    ).then((b) => b.document);
+  },
+
+  telegramStatus: () => request<TelegramLinkStatus>('/telegram/link'),
+
+  createTelegramLinkCode: () =>
+    request<TelegramLinkCode>('/telegram/link-code', { method: 'POST' }),
+
+  unlinkTelegram: () => request('/telegram/link', { method: 'DELETE' }),
+
+  listIncidents: (includeResolved = false) =>
+    request<{ incidents: ServiceIncident[] }>(
+      `/status${includeResolved ? '?include=resolved' : ''}`,
+    ).then((b) => b.incidents),
+
+  createIncident: (input: IncidentInput) =>
+    request<{ incident: ServiceIncident }>('/status/incidents', {
+      method: 'POST',
+      body: input,
+    }).then((b) => b.incident),
+
+  updateIncident: (
+    id: string,
+    patch: Partial<Omit<IncidentInput, 'status'>> & { status?: IncidentStatus },
+  ) =>
+    request<{ incident: ServiceIncident }>(`/status/incidents/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: patch,
+    }).then((b) => b.incident),
 
   searchKnowledge: (query: string, topK = 5) =>
     request<{ results: SearchResult[] }>('/knowledge/search', {

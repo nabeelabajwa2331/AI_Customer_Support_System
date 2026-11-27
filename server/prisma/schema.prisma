@@ -29,6 +29,8 @@ model User {
   // Only ever a bcrypt hash.
   passwordHash String   @map("password_hash") @db.VarChar(255)
   role         Role     @default(CUSTOMER)
+  // Private Telegram chat linked to this account (see TelegramLinkCode).
+  telegramChatId String?  @unique @map("telegram_chat_id") @db.VarChar(32)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -41,6 +43,8 @@ model User {
   tickets            Ticket[]            @relation("TicketCustomer")
   assignedTickets    Ticket[]            @relation("TicketAssignee")
   ticketMessages     TicketMessage[]
+  serviceIncidents   ServiceIncident[]
+  telegramLinkCodes  TelegramLinkCode[]
 
   @@index([role])
   @@map("users")
@@ -209,11 +213,18 @@ model ChatLog {
   @@map("chat_logs")
 }
 
+// Where a conversation takes place. Every channel uses the same support logic.
+enum ConversationChannel {
+  WEB
+  TELEGRAM
+}
+
 // One assistant chat session ("New chat" starts another). Owned by one user;
 // the server is the source of truth for its transcript.
 model Conversation {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  channel   ConversationChannel @default(WEB)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -222,7 +233,23 @@ model Conversation {
   tickets  Ticket[]
 
   @@index([userId, updatedAt])
+  @@index([userId, channel, updatedAt])
   @@map("conversations")
+}
+
+// One-time code a signed-in user sends to the Telegram bot to link their
+// account. Only the SHA-256 hash is stored; codes expire after a few minutes.
+model TelegramLinkCode {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  codeHash  String   @unique @map("code_hash") @db.Char(64)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("telegram_link_codes")
 }
 
 // ---------------------------------------------------------------------------
@@ -279,6 +306,45 @@ model Ticket {
   @@index([customerId, createdAt])
   @@index([conversationId])
   @@map("tickets")
+}
+
+// ---------------------------------------------------------------------------
+// Operational evidence. Staff record known service problems here; when a
+// customer reports an error, the assistant checks them before answering.
+// ---------------------------------------------------------------------------
+
+enum IncidentImpact {
+  DEGRADED // slower or partly failing
+  PARTIAL_OUTAGE // one feature unavailable
+  MAJOR_OUTAGE // the service is unavailable
+}
+
+enum IncidentStatus {
+  INVESTIGATING
+  IDENTIFIED
+  MONITORING
+  RESOLVED
+}
+
+model ServiceIncident {
+  id          String         @id @default(uuid()) @db.Uuid
+  title       String         @db.VarChar(200)
+  // Customer-facing notice; the assistant may repeat it.
+  message     String         @db.Text
+  // Affected area, e.g. "Checkout" or "Login".
+  component   String?        @db.VarChar(80)
+  impact      IncidentImpact @default(DEGRADED)
+  status      IncidentStatus @default(INVESTIGATING)
+  startedAt   DateTime       @default(now()) @map("started_at")
+  resolvedAt  DateTime?      @map("resolved_at")
+  createdById String?        @map("created_by_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, startedAt])
+  @@map("service_incidents")
 }
 
 // Thread between the customer and staff after escalation.

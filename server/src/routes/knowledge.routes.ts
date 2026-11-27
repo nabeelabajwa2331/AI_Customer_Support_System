@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router, type Request, type RequestHandler, type Response } from 'express';
 import multer from 'multer';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm } from 'node:fs/promises';
@@ -6,14 +6,19 @@ import path from 'node:path';
 
 import {
   assertNotDuplicate,
+  assertReplaceable,
   deleteKnowledgeDocument,
   getKnowledgeDocument,
   listKnowledgeDocuments,
+  versionOf,
 } from '../knowledge/documents.service.js';
 import { ingestDocument } from '../knowledge/ingestion.js';
-import { saveKnowledgeDocument } from '../knowledge/knowledge.repository.js';
+import {
+  replaceKnowledgeDocument,
+  saveKnowledgeDocument,
+} from '../knowledge/knowledge.repository.js';
 import { retrieveKnowledge } from '../knowledge/retrieval.js';
-import { validationFailedFromZod } from '../lib/errors.js';
+import { AppError, validationFailedFromZod } from '../lib/errors.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
 import { uploadRateLimiter } from '../middleware/rateLimits.js';
@@ -94,12 +99,19 @@ knowledgeRouter.post(
   },
 );
 
-knowledgeRouter.post(
-  '/upload',
-  authenticate,
-  authorize('ADMIN'),
-  uploadRateLimiter,
-  async (req, res, next) => {
+/**
+ * Receives one file in the "file" field, hands it to `handle` with its
+ * SHA-256 checksum, and always deletes the temporary file afterwards.
+ */
+function receiveFile(
+  handle: (
+    req: Request,
+    res: Response,
+    file: Express.Multer.File,
+    checksum: string,
+  ) => Promise<void>,
+): RequestHandler {
+  return async (req, res, next) => {
     try {
       await mkdir(uploadDirectory, { recursive: true });
     } catch (error) {
@@ -122,40 +134,87 @@ knowledgeRouter.post(
       }
 
       try {
-        // Checked before ingestion so a duplicate never costs embedding time.
         const checksum = createHash('sha256')
           .update(await readFile(req.file.path))
           .digest('hex');
-        await assertNotDuplicate(checksum);
-
-        // Multer's temp path has no extension, so pass the original filename
-        // through to the extractor (and keep it as the document title/source).
-        const ingested = await ingestDocument(req.file.path, req.file.originalname);
-
-        const document = await saveKnowledgeDocument({
-          title: ingested.fileName,
-          source: req.file.originalname,
-          mimeType: ingested.mimeType,
-          text: ingested.text,
-          checksum,
-          createdById: req.user!.id,
-          chunks: ingested.chunks,
-        });
-
-        res.status(201).json({
-          success: true,
-          document: {
-            id: document.id,
-            title: document.title,
-            status: document.status,
-            chunkCount: ingested.chunks.length,
-          },
-        });
+        await handle(req, res, req.file, checksum);
       } catch (error) {
         next(error);
       } finally {
         await rm(req.file.path, { force: true }).catch(() => undefined);
       }
     });
-  },
+  };
+}
+
+knowledgeRouter.post(
+  '/upload',
+  authenticate,
+  authorize('ADMIN'),
+  uploadRateLimiter,
+  receiveFile(async (req, res, file, checksum) => {
+    // Checked before ingestion so a duplicate never costs embedding time.
+    await assertNotDuplicate(checksum);
+
+    // Multer's temp path has no extension, so pass the original filename
+    // through to the extractor (and keep it as the document title/source).
+    const ingested = await ingestDocument(file.path, file.originalname);
+
+    const document = await saveKnowledgeDocument({
+      title: ingested.fileName,
+      source: file.originalname,
+      mimeType: ingested.mimeType,
+      text: ingested.text,
+      checksum,
+      createdById: req.user!.id,
+      chunks: ingested.chunks,
+    });
+
+    res.status(201).json({
+      success: true,
+      document: {
+        id: document.id,
+        title: document.title,
+        status: document.status,
+        chunkCount: ingested.chunks.length,
+      },
+    });
+  }),
+);
+
+// Upload a new version of an existing document when the policy changes. The
+// old text stops being used the moment the new version is saved.
+knowledgeRouter.put(
+  '/documents/:id/file',
+  authenticate,
+  authorize('ADMIN'),
+  uploadRateLimiter,
+  receiveFile(async (req, res, file, checksum) => {
+    const id = parseDocumentId(req);
+    await assertReplaceable(id, checksum);
+
+    const ingested = await ingestDocument(file.path, file.originalname);
+    const document = await replaceKnowledgeDocument(id, {
+      title: ingested.fileName,
+      source: file.originalname,
+      mimeType: ingested.mimeType,
+      text: ingested.text,
+      checksum,
+      updatedById: req.user!.id,
+      chunks: ingested.chunks,
+    });
+    // Deleted by someone else while the new version was being embedded.
+    if (!document) throw new AppError(404, 'DOCUMENT_NOT_FOUND', 'Knowledge document not found');
+
+    res.status(200).json({
+      success: true,
+      document: {
+        id: document.id,
+        title: document.title,
+        status: document.status,
+        chunkCount: ingested.chunks.length,
+        version: versionOf(document.metadata),
+      },
+    });
+  }),
 );

@@ -55,6 +55,7 @@ const { chatLogCreateMock, resolveConversationMock, escalateConversationMock } =
 vi.mock('../src/services/conversation.service.js', () => ({
   resolveConversation: resolveConversationMock,
   ownsConversation: vi.fn(),
+  loadConversationHistory: vi.fn(async () => []),
 }));
 
 vi.mock('../src/services/tickets.service.js', () => ({
@@ -156,6 +157,7 @@ describe('POST /api/chat', () => {
       });
       expect(answerCustomerQuestionMock).toHaveBeenCalledWith('How do refunds work?', {
         userId: 'user-1',
+        history: [],
       });
       expect(JSON.stringify(res.body)).not.toContain('embedding');
     },
@@ -167,11 +169,14 @@ describe('POST /api/chat', () => {
     expect(res.status).toBe(200);
     expect(answerCustomerQuestionMock).toHaveBeenCalledWith('Where is my order?', {
       userId: 'user-1',
+      history: [],
     });
   });
 
   it('returns investigation findings to the client', async () => {
-    const findings = [{ step: 'recent_orders', status: 'found', label: 'Checked your most recent order' }];
+    const findings = [
+      { step: 'recent_orders', status: 'found', label: 'Checked your most recent order' },
+    ];
     answerCustomerQuestionMock.mockResolvedValue({ answer: 'It shipped.', sources: [], findings });
 
     const res = await ask({ question: 'Where is my order?' });
@@ -210,7 +215,13 @@ describe('POST /api/chat', () => {
     answerCustomerQuestionMock.mockResolvedValue({
       answer: 'I could not check your orders right now.',
       sources: [],
-      findings: [{ step: 'recent_orders', status: 'unavailable', label: "Couldn't check your orders right now" }],
+      findings: [
+        {
+          step: 'recent_orders',
+          status: 'unavailable',
+          label: "Couldn't check your orders right now",
+        },
+      ],
     });
 
     const res = await ask({ question: 'Where is my order?' });
@@ -355,7 +366,11 @@ describe('chat logging', () => {
       sources: [],
       findings: [
         { step: 'order_lookup', status: 'found', label: 'Checked order ORD-1' },
-        { step: 'order_lookup', status: 'not_found', label: 'Order ORD-2 not found on your account' },
+        {
+          step: 'order_lookup',
+          status: 'not_found',
+          label: 'Order ORD-2 not found on your account',
+        },
       ],
     });
 

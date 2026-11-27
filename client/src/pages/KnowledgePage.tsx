@@ -1,4 +1,4 @@
-import { BookOpen, CloudUpload, FileText, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { BookOpen, CloudUpload, FileText, FileUp, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from 'react';
 
@@ -21,6 +21,8 @@ function uploadErrorText(error: unknown): string {
   switch (error.code) {
     case 'DUPLICATE_DOCUMENT':
       return 'This file has already been uploaded.';
+    case 'DOCUMENT_UNCHANGED':
+      return 'This file is identical to the current version.';
     case 'RATE_LIMITED':
       return 'Upload limit reached. Please try again later.';
     case 'EMBEDDING_FAILED':
@@ -99,6 +101,9 @@ export function KnowledgePage() {
   const [uploading, setUploading] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<KnowledgeDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const replaceInput = useRef<HTMLInputElement>(null);
+  const replaceTarget = useRef<KnowledgeDocument | null>(null);
 
   const [query, setQuery] = useState('');
   const [searchedFor, setSearchedFor] = useState('');
@@ -120,14 +125,7 @@ export function KnowledgePage() {
   }, [load]);
 
   async function handleFile(file: File) {
-    if (!ALLOWED.test(file.name)) {
-      toast.error('Unsupported file type', 'Upload a PDF, DOCX, TXT or MD file.');
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      toast.error('File too large', 'Files must be 10 MB or smaller.');
-      return;
-    }
+    if (!checkFile(file)) return;
 
     setUploading(file.name);
     try {
@@ -141,6 +139,45 @@ export function KnowledgePage() {
       toast.error('Upload failed', uploadErrorText(error));
     } finally {
       setUploading(null);
+    }
+  }
+
+  function checkFile(file: File): boolean {
+    if (!ALLOWED.test(file.name)) {
+      toast.error('Unsupported file type', 'Upload a PDF, DOCX, TXT or MD file.');
+      return false;
+    }
+    if (file.size > MAX_BYTES) {
+      toast.error('File too large', 'Files must be 10 MB or smaller.');
+      return false;
+    }
+    return true;
+  }
+
+  function startReplace(doc: KnowledgeDocument) {
+    replaceTarget.current = doc;
+    replaceInput.current?.click();
+  }
+
+  async function handleReplaceFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const target = replaceTarget.current;
+    replaceTarget.current = null;
+    if (!file || !target || !checkFile(file)) return;
+
+    setReplacing(target.id);
+    try {
+      const updated = await api.replaceDocument(target.id, file);
+      toast.success(
+        'Document updated',
+        `“${target.title}” is now version ${updated.version ?? '—'}. The assistant uses the new text from now on.`,
+      );
+      await load();
+    } catch (error) {
+      toast.error('Update failed', uploadErrorText(error));
+    } finally {
+      setReplacing(null);
     }
   }
 
@@ -211,6 +248,16 @@ export function KnowledgePage() {
       </div>
 
       {isAdmin ? <Dropzone uploading={uploading} onFile={(file) => void handleFile(file)} /> : null}
+      {isAdmin ? (
+        <input
+          ref={replaceInput}
+          type="file"
+          accept={ACCEPT}
+          hidden
+          onChange={(event) => void handleReplaceFile(event)}
+          data-testid="replace-input"
+        />
+      ) : null}
 
       <section className="card card-flush">
         <div className="card-header padded">
@@ -251,7 +298,7 @@ export function KnowledgePage() {
                   <th>Status</th>
                   <th className="num">Passages</th>
                   <th className="num hide-sm">Characters</th>
-                  <th className="hide-sm">Added</th>
+                  <th className="hide-sm">Updated</th>
                   {isAdmin ? <th aria-label="Actions" /> : null}
                 </tr>
               </thead>
@@ -263,7 +310,10 @@ export function KnowledgePage() {
                         <span className="doc-type">{fileTypeLabel(doc.mimeType, doc.source)}</span>
                         <span className="min-w-0">
                           <span className="doc-title">{doc.title}</span>
-                          {doc.createdBy ? <span className="doc-meta">Added by {doc.createdBy.name}</span> : null}
+                          <span className="doc-meta">
+                            {(doc.version ?? 1) > 1 ? `Version ${doc.version}` : 'Original version'}
+                            {doc.createdBy ? ` · added by ${doc.createdBy.name}` : ''}
+                          </span>
                         </span>
                       </span>
                     </td>
@@ -272,9 +322,19 @@ export function KnowledgePage() {
                     </td>
                     <td className="num">{formatCount(doc.chunkCount)}</td>
                     <td className="num hide-sm">{doc.characterCount === null ? '—' : formatCount(doc.characterCount)}</td>
-                    <td className="hide-sm">{formatDate(doc.createdAt)}</td>
+                    <td className="hide-sm">{formatDate(doc.updatedAt)}</td>
                     {isAdmin ? (
                       <td className="row-actions">
+                        <button
+                          type="button"
+                          className="icon-button"
+                          onClick={() => startReplace(doc)}
+                          disabled={replacing !== null || uploading !== null}
+                          aria-label={`Upload a new version of ${doc.title}`}
+                          title="Upload a new version"
+                        >
+                          {replacing === doc.id ? <Spinner size="sm" /> : <FileUp size={16} />}
+                        </button>
                         <button
                           type="button"
                           className="icon-button danger"

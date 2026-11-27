@@ -44,6 +44,16 @@ services:
       # Optional: enables "Continue with Google".
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Optional: Telegram bot. Token from @BotFather; the secret is 24+ random
+      # letters/digits (not a generated value: Telegram rejects "+", "/", "=").
+      # Then run once (Render shell or locally):
+      #   npm run telegram -- webhook https://<this-service>.onrender.com
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
 
 databases:
   - name: support-desk-db

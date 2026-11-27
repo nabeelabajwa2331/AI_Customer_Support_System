@@ -2,19 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RetrievalResult } from '../src/knowledge/retrieval.js';
 
-const { chatMock, clientOptions, createOllamaClientMock, retrieveKnowledgeMock } = vi.hoisted(() => {
-  const chatMock = vi.fn();
-  // The client is created once at import time; keep its options outside the
-  // mock so per-test mock resets do not erase them.
-  const clientOptions: unknown[] = [];
-  const createOllamaClientMock = vi.fn((options: unknown) => {
-    clientOptions.push(options);
-    return { chat: chatMock };
-  });
-  const retrieveKnowledgeMock = vi.fn();
+const { chatMock, clientOptions, createOllamaClientMock, retrieveKnowledgeMock } = vi.hoisted(
+  () => {
+    const chatMock = vi.fn();
+    // The client is created once at import time; keep its options outside the
+    // mock so per-test mock resets do not erase them.
+    const clientOptions: unknown[] = [];
+    const createOllamaClientMock = vi.fn((options: unknown) => {
+      clientOptions.push(options);
+      return { chat: chatMock };
+    });
+    const retrieveKnowledgeMock = vi.fn();
 
-  return { chatMock, clientOptions, createOllamaClientMock, retrieveKnowledgeMock };
-});
+    return { chatMock, clientOptions, createOllamaClientMock, retrieveKnowledgeMock };
+  },
+);
 
 vi.mock('../src/ai/ollama.client.js', () => ({
   createOllamaClient: createOllamaClientMock,
@@ -49,6 +51,7 @@ vi.mock('../src/investigation/investigate.js', () => ({
 
 import {
   ACTION_UNAVAILABLE_PHRASE,
+  MAX_HISTORY_TURNS,
   NOT_SPECIFIED_FALLBACK_ANSWER,
   NOT_SPECIFIED_PHRASE,
   NO_RELEVANT_EVIDENCE_ANSWER,
@@ -443,7 +446,9 @@ describe('answerCustomerQuestion evidence grounding', () => {
 
   it('direct answerable question: sends the policy and returns the grounded answer with its source', async () => {
     retrieveKnowledgeMock.mockResolvedValue([refundChunk(0.6733)]);
-    chatMock.mockResolvedValue('Customers can request a refund within 14 calendar days of purchase.');
+    chatMock.mockResolvedValue(
+      'Customers can request a refund within 14 calendar days of purchase.',
+    );
 
     const result = await answerCustomerQuestion(
       'How many days after purchase can a customer request a refund?',
@@ -453,7 +458,9 @@ describe('answerCustomerQuestion evidence grounding', () => {
     expect(systemPrompt()).toContain(
       'If the policy information answers the question, answer directly and briefly.',
     );
-    expect(result.answer).toBe('Customers can request a refund within 14 calendar days of purchase.');
+    expect(result.answer).toBe(
+      'Customers can request a refund within 14 calendar days of purchase.',
+    );
     expect(result.sources[0]?.document.title).toBe('test-refund-policy.txt');
   });
 
@@ -489,7 +496,9 @@ describe('answerCustomerQuestion evidence grounding', () => {
     expect(prompt).toContain(
       'checking whether a number of days falls within a documented time window',
     );
-    expect(prompt).toContain('A documented limit or requirement does not say whether exceptions exist.');
+    expect(prompt).toContain(
+      'A documented limit or requirement does not say whether exceptions exist.',
+    );
     expect(prompt).toContain('say that the policy does not mention exceptions');
   });
 
@@ -550,8 +559,12 @@ describe('answerCustomerQuestion evidence grounding', () => {
     expect(prompt).toContain(
       'Never claim that you have processed, approved, cancelled, or changed anything. You can only read records, not change them.',
     );
-    expect(prompt).toContain('Never state order, refund, or account details that are not in the account information.');
-    expect(prompt).toContain('Never say an issue is resolved unless the account information shows it');
+    expect(prompt).toContain(
+      'Never state order, refund, or account details that are not in the account information.',
+    );
+    expect(prompt).toContain(
+      'Never say an issue is resolved unless the account information shows it',
+    );
   });
 
   it('without a user context, never looks up or includes account data', async () => {
@@ -664,14 +677,19 @@ describe('relevance gate false-rejection regression', () => {
   it.each([
     ['A10', 'Does the policy mention a required order number?', 0.3769],
     ['D49', 'My refund was approved, but I have not received the money.', 0.3681],
-  ])('%s at similarity %s is currently rejected at the 0.40 threshold', async (_id, question, similarity) => {
-    retrieveKnowledgeMock.mockResolvedValue([makeResult({ similarity, distance: 1 - similarity })]);
+  ])(
+    '%s at similarity %s is currently rejected at the 0.40 threshold',
+    async (_id, question, similarity) => {
+      retrieveKnowledgeMock.mockResolvedValue([
+        makeResult({ similarity, distance: 1 - similarity }),
+      ]);
 
-    const result = await answerCustomerQuestion(question);
+      const result = await answerCustomerQuestion(question);
 
-    expect(result).toEqual({ answer: NO_RELEVANT_EVIDENCE_ANSWER, sources: [], findings: [] });
-    expect(chatMock).not.toHaveBeenCalled();
-  });
+      expect(result).toEqual({ answer: NO_RELEVANT_EVIDENCE_ANSWER, sources: [], findings: [] });
+      expect(chatMock).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('answerCustomerQuestion account investigation', () => {
@@ -702,7 +720,9 @@ describe('answerCustomerQuestion account investigation', () => {
     expect(prompt).toContain('ACCOUNT INFORMATION');
     expect(prompt).toContain('Order ORD-10001\n- Status: Delivered');
     expect(prompt).toContain('END OF ACCOUNT INFORMATION');
-    expect(prompt.indexOf('ACCOUNT INFORMATION')).toBeLessThan(prompt.indexOf('Customer question:'));
+    expect(prompt.indexOf('ACCOUNT INFORMATION')).toBeLessThan(
+      prompt.indexOf('Customer question:'),
+    );
     expect(result.findings).toEqual([FINDING]);
   });
 
@@ -739,7 +759,9 @@ describe('answerCustomerQuestion account investigation', () => {
 
   it('does not leave a dangling "However" after dropping the sentence', () => {
     expect(
-      dropNotSpecifiedSentence(`${NOT_SPECIFIED_PHRASE} However, the order was delivered 5 days ago.`),
+      dropNotSpecifiedSentence(
+        `${NOT_SPECIFIED_PHRASE} However, the order was delivered 5 days ago.`,
+      ),
     ).toBe('The order was delivered 5 days ago.');
     expect(dropNotSpecifiedSentence(NOT_SPECIFIED_PHRASE)).toBe(NOT_SPECIFIED_PHRASE);
   });
@@ -762,7 +784,9 @@ describe('answerCustomerQuestion account investigation', () => {
     const prompt = getChatOptions().messages[0]?.content ?? '';
 
     expect(prompt).toContain('it meets that window, so do not answer "No" because of that window');
-    expect(prompt).toContain('Do not add eligibility conditions that the policy information does not state.');
+    expect(prompt).toContain(
+      'Do not add eligibility conditions that the policy information does not state.',
+    );
   });
 
   it('still uses the no-evidence answer when the question needed no account lookup', async () => {
@@ -777,7 +801,9 @@ describe('answerCustomerQuestion account investigation', () => {
   it('computes order age against the policy window in code, not in the model', async () => {
     withOrder([{ label: 'Order ORD-10001 was placed', days: 17 }]);
     retrieveKnowledgeMock.mockResolvedValue([
-      makeResult({ content: 'Customers may request a refund within 14 calendar days of purchase.' }),
+      makeResult({
+        content: 'Customers may request a refund within 14 calendar days of purchase.',
+      }),
     ]);
 
     await answerCustomerQuestion('Can I return ORD-10001?', { userId: 'user-1' });
@@ -800,6 +826,54 @@ describe('answerCustomerQuestion account investigation', () => {
     expect(prompt).toContain('say you could not check them right now');
   });
 
+  it('adds a SERVICE STATUS section and answers from it even without policy evidence', async () => {
+    investigateAccountMock.mockResolvedValue({
+      findings: [
+        {
+          step: 'service_status',
+          status: 'found',
+          label: 'Checked service status (1 known problem)',
+        },
+      ],
+      evidence: null,
+      statusEvidence:
+        'Known problem: Card payments failing\n- Notice for customers: Use PayPal for now.',
+      elapsed: [],
+    });
+    retrieveKnowledgeMock.mockResolvedValue([]);
+    chatMock.mockResolvedValue('This is a known problem. Use PayPal for now.');
+
+    const result = await answerCustomerQuestion('Checkout gives me an error', { userId: 'user-1' });
+    const prompt = getChatOptions().messages[1]?.content ?? '';
+
+    expect(chatMock).toHaveBeenCalledTimes(1);
+    expect(prompt).toContain('SERVICE STATUS');
+    expect(prompt).toContain('Known problem: Card payments failing');
+    expect(prompt).toContain('END OF SERVICE STATUS');
+    expect(prompt).not.toContain('ACCOUNT INFORMATION');
+    expect(prompt.indexOf('SERVICE STATUS')).toBeLessThan(prompt.indexOf('Customer question:'));
+    expect(result.answer).toBe('This is a known problem. Use PayPal for now.');
+    expect(result.findings).toHaveLength(1);
+  });
+
+  it('tells the model how to use service status without promising fixes', async () => {
+    await answerCustomerQuestion('How do refunds work?');
+    const prompt = getChatOptions().messages[0]?.content ?? '';
+
+    expect(prompt).toContain('say it is a known problem the team is working on');
+    expect(prompt).toContain('do not promise a fix time that the notice does not give');
+    expect(prompt).toContain('do not claim the service is working for them');
+  });
+
+  it('tells the model to report contradictory evidence instead of picking one side', async () => {
+    await answerCustomerQuestion('How do refunds work?');
+    const prompt = getChatOptions().messages[0]?.content ?? '';
+
+    expect(prompt).toContain('If parts of the policy information contradict each other');
+    expect(prompt).toContain('do not choose one');
+    expect(prompt).toContain('state both versions briefly');
+  });
+
   it('waits for an in-flight lookup before reporting a retrieval failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let settled = false;
@@ -818,5 +892,118 @@ describe('answerCustomerQuestion account investigation', () => {
       answerCustomerQuestion('Where is my order?', { userId: 'user-1' }),
     ).rejects.toMatchObject({ code: 'CHAT_RETRIEVAL_FAILED' });
     expect(settled).toBe(true);
+  });
+});
+
+describe('answerCustomerQuestion conversation context', () => {
+  const HISTORY = [
+    { question: 'Where is ORD-10234?', answer: 'Order ORD-10234 shipped on Nov 20.' },
+    {
+      question: 'How long does standard shipping take?',
+      answer: 'Standard shipping takes 3 to 5 business days.',
+    },
+  ];
+
+  it('sends earlier turns as chat messages before the evidence message', async () => {
+    await answerCustomerQuestion('And express?', { userId: 'user-1', history: HISTORY });
+    const messages = getChatOptions().messages;
+
+    expect(messages.map((m) => m.role)).toEqual([
+      'system',
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+      'user',
+    ]);
+    expect(messages[1]?.content).toBe('Where is ORD-10234?');
+    expect(messages[2]?.content).toBe('Order ORD-10234 shipped on Nov 20.');
+    // Evidence is only ever in the latest message.
+    expect(messages[1]?.content).not.toContain('POLICY INFORMATION');
+    expect(messages[5]?.content).toContain('POLICY INFORMATION');
+    expect(messages[5]?.content).toContain('And express?');
+  });
+
+  it('tells the model that earlier turns are context, not evidence', async () => {
+    await answerCustomerQuestion('And express?', { userId: 'user-1', history: HISTORY });
+
+    expect(getChatOptions().messages[0]?.content).toContain(
+      'Earlier messages in this conversation are context only',
+    );
+  });
+
+  it(`keeps only the last ${MAX_HISTORY_TURNS} turns and shortens long answers`, async () => {
+    const long = Array.from({ length: 6 }, (_, i) => ({
+      question: `Question ${i}`,
+      answer: i === 5 ? 'x'.repeat(2_000) : `Answer ${i}`,
+    }));
+
+    await answerCustomerQuestion('Next?', { userId: 'user-1', history: long });
+    const messages = getChatOptions().messages;
+    const userTurns = messages.filter((m) => m.role === 'user').slice(0, -1);
+
+    expect(userTurns.map((m) => m.content)).toEqual([
+      'Question 2',
+      'Question 3',
+      'Question 4',
+      'Question 5',
+    ]);
+    expect(messages.at(-2)?.content.length).toBeLessThanOrEqual(600);
+  });
+
+  it('skips a turn without an answer but keeps its question', async () => {
+    await answerCustomerQuestion('Next?', {
+      userId: 'user-1',
+      history: [{ question: 'Earlier?', answer: null }],
+    });
+
+    expect(getChatOptions().messages.map((m) => m.role)).toEqual(['system', 'user', 'user']);
+  });
+
+  it('plans the account lookup with earlier questions so "it" finds the order', async () => {
+    await answerCustomerQuestion('Has it been delivered?', { userId: 'user-1', history: HISTORY });
+
+    expect(investigateAccountMock).toHaveBeenCalledWith(
+      'user-1',
+      'Has it been delivered?',
+      undefined,
+      expect.objectContaining({ orderNumbers: ['ORD-10234'] }),
+    );
+  });
+
+  it('searches again with the previous question only when the follow-up alone finds nothing', async () => {
+    retrieveKnowledgeMock
+      .mockResolvedValueOnce([makeResult({ similarity: 0.2 })])
+      .mockResolvedValueOnce([
+        makeResult({ similarity: 0.7, content: 'Express takes 1 to 2 days.' }),
+      ]);
+
+    const result = await answerCustomerQuestion('And express?', {
+      userId: 'user-1',
+      history: HISTORY,
+    });
+
+    expect(retrieveKnowledgeMock).toHaveBeenNthCalledWith(1, 'And express?', { topK: 5 });
+    expect(retrieveKnowledgeMock).toHaveBeenNthCalledWith(
+      2,
+      'How long does standard shipping take?\nAnd express?',
+      { topK: 5 },
+    );
+    expect(result.sources).toHaveLength(1);
+    expect(getChatOptions().messages.at(-1)?.content).toContain('Express takes 1 to 2 days.');
+  });
+
+  it('does not search again when the question finds relevant policy on its own', async () => {
+    await answerCustomerQuestion('How do refunds work?', { userId: 'user-1', history: HISTORY });
+
+    expect(retrieveKnowledgeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not search again without history', async () => {
+    retrieveKnowledgeMock.mockResolvedValue([makeResult({ similarity: 0.2 })]);
+
+    await answerCustomerQuestion('And express?', { userId: 'user-1' });
+
+    expect(retrieveKnowledgeMock).toHaveBeenCalledTimes(1);
   });
 });

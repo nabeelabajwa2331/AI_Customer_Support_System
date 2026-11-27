@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
@@ -11,6 +13,8 @@ const mocks = vi.hoisted(() => {
     docFindMany: vi.fn(),
     docFindUnique: vi.fn(),
     docDeleteMany: vi.fn(),
+    replaceDocument: vi.fn(),
+    ingestDocument: vi.fn(),
   };
 });
 
@@ -24,7 +28,11 @@ vi.mock('../src/lib/prisma.js', () => ({
     },
   },
 }));
-vi.mock('../src/knowledge/knowledge.repository.js', () => ({ saveKnowledgeDocument: vi.fn() }));
+vi.mock('../src/knowledge/knowledge.repository.js', () => ({
+  saveKnowledgeDocument: vi.fn(),
+  replaceKnowledgeDocument: mocks.replaceDocument,
+}));
+vi.mock('../src/knowledge/ingestion.js', () => ({ ingestDocument: mocks.ingestDocument }));
 vi.mock('../src/lib/jwt.js', () => ({
   verifyAccessToken: vi.fn(async () => ({ sub: 'user-1', email: 'u@example.com', role: 'ADMIN' })),
   signAccessToken: vi.fn(),
@@ -73,6 +81,7 @@ describe('GET /api/knowledge/documents', () => {
         status: 'READY',
         chunkCount: 1,
         characterCount: 240,
+        version: 1,
         createdAt: '2026-11-01T10:00:00.000Z',
         updatedAt: '2026-11-01T10:00:00.000Z',
         createdBy: { id: 'admin-1', name: 'Admin' },
@@ -164,5 +173,93 @@ describe('DELETE /api/knowledge/documents/:id', () => {
 
     expect(res.status).toBe(403);
     expect(mocks.docDeleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('PUT /api/knowledge/documents/:id/file', () => {
+  const NEW_TEXT = 'Refunds are available within 30 days.';
+  const NEW_CHECKSUM = createHash('sha256').update(NEW_TEXT).digest('hex');
+
+  function replace(text = NEW_TEXT) {
+    return request(app)
+      .put(`/api/knowledge/documents/${DOC_ID}/file`)
+      .set('Authorization', 'Bearer t')
+      .attach('file', Buffer.from(text), 'refund-policy-v2.txt');
+  }
+
+  beforeEach(() => {
+    mocks.ingestDocument.mockResolvedValue({
+      fileName: 'refund-policy-v2.txt',
+      mimeType: 'text/plain',
+      text: NEW_TEXT,
+      chunks: [{ chunkIndex: 0, content: NEW_TEXT, tokenCount: 8, embedding: [] }],
+    });
+    mocks.replaceDocument.mockResolvedValue({
+      id: DOC_ID,
+      title: 'refund-policy-v2.txt',
+      status: 'READY',
+      metadata: { version: 2 },
+    });
+  });
+
+  it('replaces the content of an existing document with a new version', async () => {
+    mocks.docFindUnique
+      .mockResolvedValueOnce({ checksum: 'old-checksum' }) // the target
+      .mockResolvedValueOnce(null); // no other document has this file
+
+    const res = await replace();
+
+    expect(res.status).toBe(200);
+    expect(res.body.document).toEqual({
+      id: DOC_ID,
+      title: 'refund-policy-v2.txt',
+      status: 'READY',
+      chunkCount: 1,
+      version: 2,
+    });
+    expect(mocks.replaceDocument).toHaveBeenCalledWith(
+      DOC_ID,
+      expect.objectContaining({ checksum: NEW_CHECKSUM, updatedById: 'user-1', text: NEW_TEXT }),
+    );
+  });
+
+  it('rejects an identical file without re-embedding it', async () => {
+    mocks.docFindUnique.mockResolvedValueOnce({ checksum: NEW_CHECKSUM });
+
+    const res = await replace();
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('DOCUMENT_UNCHANGED');
+    expect(mocks.ingestDocument).not.toHaveBeenCalled();
+  });
+
+  it('rejects a file that is already another document', async () => {
+    mocks.docFindUnique
+      .mockResolvedValueOnce({ checksum: 'old-checksum' })
+      .mockResolvedValueOnce({ id: 'other', title: 'other.txt' });
+
+    const res = await replace();
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('DUPLICATE_DOCUMENT');
+    expect(mocks.replaceDocument).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for an unknown document', async () => {
+    mocks.docFindUnique.mockResolvedValueOnce(null);
+
+    const res = await replace();
+
+    expect(res.status).toBe(404);
+    expect(mocks.ingestDocument).not.toHaveBeenCalled();
+  });
+
+  it.each(['SUPPORT_AGENT', 'CUSTOMER'])('forbids %s', async (role) => {
+    as(role);
+
+    const res = await replace();
+
+    expect(res.status).toBe(403);
+    expect(mocks.replaceDocument).not.toHaveBeenCalled();
   });
 });

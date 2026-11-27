@@ -83,7 +83,27 @@ Render database:
    (`….apps.googleusercontent.com`). The client **secret** is not used — do not enter it anywhere.
 4. The "Continue with Google" button appears automatically after Render redeploys.
 
+## 6. Telegram bot (optional)
+
+No domain is needed: Telegram delivers messages to your Render address.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, choose a display name and a username
+   ending in `bot`. BotFather replies with a **token** (`123456789:AAH…`). Keep it secret.
+2. Generate a webhook secret: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
+3. Render → `support-desk-api` → **Environment**: set `TELEGRAM_BOT_TOKEN`,
+   `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_BOT_USERNAME` (without `@`). Wait for the redeploy.
+4. Register the webhook once, from `server/` with the same three values in your local `.env`:
+   `npm run telegram -- webhook https://support-desk-api.onrender.com`
+   (`npm run telegram -- info` shows the status and the last delivery error, if any).
+5. Customers open **Settings → Telegram → Connect Telegram** and tap **Open in Telegram**.
+
+To try the bot on your own computer instead, put the same values in `server/.env` and run
+`npm run telegram -- poll` (it removes the webhook; run step 4 again before going live).
+
 ## Things to know
+
+- **Telegram and the free plan:** when the service is asleep, the first Telegram message wakes
+  it, so that first reply can take up to a minute. Telegram retries delivery automatically.
 
 - **Free web service sleeps** after ~15 minutes without traffic; the next request takes
   ~30–60 seconds while it wakes. Upgrade the service plan to avoid this.

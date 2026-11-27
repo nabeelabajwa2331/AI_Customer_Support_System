@@ -51,7 +51,11 @@ beforeEach(async () => {
   await resetDatabase();
 
   answerMock.mockReset();
-  answerMock.mockResolvedValue({ answer: 'Refunds take 5 business days.', sources: [], findings: [] });
+  answerMock.mockResolvedValue({
+    answer: 'Refunds take 5 business days.',
+    sources: [],
+    findings: [],
+  });
 
   alice = await account('Alice');
   bob = await account('Bob');
@@ -85,6 +89,19 @@ describe('conversations', () => {
     expect(second.conversationId).toBe(first.conversationId);
     const logs = await prisma.chatLog.findMany({ where: { conversationId: first.conversationId } });
     expect(logs).toHaveLength(2);
+  });
+
+  it('gives the assistant earlier answered turns of the same conversation only', async () => {
+    const first = await chat(alice.token, 'Where is ORD-55501?');
+    await chat(bob.token, 'Bob asks something else');
+    await chat(alice.token, 'Has it been delivered?', first.conversationId);
+
+    expect(answerMock).toHaveBeenLastCalledWith('Has it been delivered?', {
+      userId: alice.id,
+      history: [{ question: 'Where is ORD-55501?', answer: 'Refunds take 5 business days.' }],
+    });
+    // The first question of a conversation has no history.
+    expect(answerMock.mock.calls[0]?.[1]).toEqual({ userId: alice.id, history: [] });
   });
 
   it("starts a new conversation instead of joining someone else's", async () => {
@@ -143,10 +160,15 @@ describe('escalation from the assistant', () => {
     expect(turn.escalation).toMatchObject({ status: 'created', reason: 'SECURITY' });
     expect(turn.answer).toContain(`request #${turn.escalation!.ticket!.number}`);
 
-    const ticket = await prisma.ticket.findUniqueOrThrow({ where: { id: turn.escalation!.ticket!.id } });
+    const ticket = await prisma.ticket.findUniqueOrThrow({
+      where: { id: turn.escalation!.ticket!.id },
+    });
     expect(ticket).toMatchObject({ reason: 'SECURITY', priority: 'URGENT', status: 'OPEN' });
     expect(ticket.transcript).toEqual([
-      expect.objectContaining({ question: 'Someone else logged into my account!', outcome: 'ESCALATED' }),
+      expect.objectContaining({
+        question: 'Someone else logged into my account!',
+        outcome: 'ESCALATED',
+      }),
     ]);
     const log = await prisma.chatLog.findUniqueOrThrow({ where: { id: turn.chatLogId } });
     expect(log.outcome).toBe('ESCALATED');
@@ -279,7 +301,10 @@ describe('ticket access and workflow', () => {
       .patch(`/api/tickets/${id}`)
       .set(as(agent.token))
       .send({ assignedToId: agent.id, priority: 'HIGH' });
-    expect(toAgent.body.ticket).toMatchObject({ priority: 'HIGH', assignedTo: { name: 'Agent Smith' } });
+    expect(toAgent.body.ticket).toMatchObject({
+      priority: 'HIGH',
+      assignedTo: { name: 'Agent Smith' },
+    });
   });
 
   it('lists the most urgent tickets first for staff, with counts', async () => {
@@ -288,7 +313,10 @@ describe('ticket access and workflow', () => {
 
     const res = await request(app).get('/api/tickets').set(as(agent.token));
 
-    expect(res.body.tickets.map((t: { priority: string }) => t.priority)).toEqual(['URGENT', 'NORMAL']);
+    expect(res.body.tickets.map((t: { priority: string }) => t.priority)).toEqual([
+      'URGENT',
+      'NORMAL',
+    ]);
     expect(res.body.tickets[0].customer).toMatchObject({ name: 'Bob' });
     expect(res.body.statusCounts).toEqual({ OPEN: 2, IN_PROGRESS: 0, RESOLVED: 0 });
 
