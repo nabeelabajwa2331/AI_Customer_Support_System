@@ -174,16 +174,20 @@ export interface UploadedDocument {
   version?: number;
 }
 
-export interface TelegramLinkStatus {
+export interface WhatsAppLinkStatus {
   enabled: boolean;
-  botUsername: string | null;
+  businessNumber: string | null;
   linked: boolean;
+  /** Masked, e.g. "+••••••••4567". */
+  linkedNumber: string | null;
 }
 
-export interface TelegramLinkCode {
+export interface WhatsAppLinkCode {
   code: string;
+  /** The exact text to send, e.g. "LINK ABCD2345". */
+  message: string;
   expiresAt: string;
-  botUsername: string | null;
+  businessNumber: string | null;
   deepLink: string | null;
 }
 

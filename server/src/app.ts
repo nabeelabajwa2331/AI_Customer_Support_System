@@ -1,6 +1,7 @@
-import express, { type Express } from 'express';
+import express, { type Express, type Request } from 'express';
 import helmet from 'helmet';
 
+import { WHATSAPP_WEBHOOK_PATH } from './channels/whatsapp/whatsapp.config.js';
 import { config } from './config/env.js';
 import { cors } from './middleware/cors.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -18,7 +19,17 @@ export function createApp(): Express {
   // Standard security headers (nosniff, frame denial, HSTS, CSP for any HTML).
   app.use(helmet());
   // Cap the request body size to limit abuse.
-  app.use(express.json({ limit: '100kb' }));
+  app.use(
+    express.json({
+      limit: '100kb',
+      // The WhatsApp webhook signature is computed over the exact bytes received.
+      verify: (req, _res, buf) => {
+        if ((req as Request).originalUrl?.startsWith(WHATSAPP_WEBHOOK_PATH)) {
+          (req as Request).rawBody = buf;
+        }
+      },
+    }),
+  );
 
   app.use('/api', apiRouter);
 

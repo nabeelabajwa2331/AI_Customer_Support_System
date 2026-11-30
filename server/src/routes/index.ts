@@ -6,7 +6,7 @@ import { authRouter } from './auth.routes.js';
 import { chatRouter } from './chat.routes.js';
 import { healthRouter } from './health.routes.js';
 import { statusRouter } from './status.routes.js';
-import { telegramRouter } from './telegram.routes.js';
+import { whatsappRouter } from './whatsapp.routes.js';
 import { ticketsRouter } from './tickets.routes.js';
 
 export const apiRouter = Router();
@@ -18,4 +18,4 @@ apiRouter.use('/knowledge', knowledgeRouter); // /api/knowledge/*
 apiRouter.use('/chat', chatRouter); // POST /api/chat
 apiRouter.use('/tickets', ticketsRouter); // /api/tickets/*
 apiRouter.use('/status', statusRouter); // /api/status, /api/status/incidents/*
-apiRouter.use('/telegram', telegramRouter); // /api/telegram/webhook, /api/telegram/link*
+apiRouter.use('/whatsapp', whatsappRouter); // /api/whatsapp/webhook, /api/whatsapp/link*

@@ -19,29 +19,31 @@ the policy documents. How it works:
 - Each answer returns `findings` (what was checked), which are shown in the chat
   and logged in `chat_logs.investigations`.
 
-## Channels: web chat and Telegram
+## Channels: web chat and WhatsApp
 
 Both channels use the same decision logic
 (`server/src/services/support-turn.service.ts`): automatic hand-over for
 sensitive messages, evidence-based answers with conversation history, and
 logging. Channels differ only in how messages arrive and are shown.
 
-**Telegram** (`server/src/channels/telegram/`):
+**WhatsApp** (`server/src/channels/whatsapp/`, Meta WhatsApp Cloud API):
 
-- A chat is anonymous until the customer links it with a one-time code from
-  **Settings → Telegram** (single use, expires after 10 minutes, stored only as
-  a hash). Unlinked chats get general policy answers only: no account data is
-  read and nothing is handed over in their name.
-- Linked chats get the full assistant: their own orders and refunds, service
-  status, follow-ups, and hand-over. Commands: `/new` (new conversation),
-  `/human [message]` (talk to a person), `/unlink`, `/help`.
+- A number is anonymous until the customer links it: **Settings → WhatsApp →
+  Connect WhatsApp** opens WhatsApp with `LINK <code>` filled in (single use,
+  expires after 10 minutes, stored only as a hash). Unlinked numbers get
+  general policy answers only: no account data is read and nothing is handed
+  over in their name.
+- Linked numbers get the full assistant: their own orders and refunds, service
+  status, follow-ups, and hand-over. Keywords (the whole message): `NEW`,
+  `HUMAN` (or `HUMAN: message`), `UNLINK`, `HELP`.
 - After a hand-over, messages go into the support request instead of the
-  assistant, and staff replies and "resolved" notices are sent to the chat.
-- Only private chats are served. Webhook requests must carry
-  `TELEGRAM_WEBHOOK_SECRET`; duplicates are ignored, and each chat has the same
+  assistant, and staff replies and "resolved" notices are sent to WhatsApp
+  (within WhatsApp's 24-hour reply window).
+- Every webhook call must carry Meta's `X-Hub-Signature-256`, checked against
+  `WHATSAPP_APP_SECRET`; duplicates are ignored, and each number has the same
   per-minute limit as the web chat.
-- Setup: `.env.example` and `docs/DEPLOYMENT.md` (section 6). Locally:
-  `npm run telegram -- poll`.
+- Setup: `.env.example` and `docs/DEPLOYMENT.md` (section 6).
+  `npm run whatsapp -- check` verifies the credentials.
 
 ## Conversation context
 

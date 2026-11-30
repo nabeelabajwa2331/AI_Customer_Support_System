@@ -83,27 +83,58 @@ Render database:
    (`….apps.googleusercontent.com`). The client **secret** is not used — do not enter it anywhere.
 4. The "Continue with Google" button appears automatically after Render redeploys.
 
-## 6. Telegram bot (optional)
+## 6. WhatsApp (optional)
 
-No domain is needed: Telegram delivers messages to your Render address.
+Uses Meta's WhatsApp Cloud API. For testing, Meta provides a free test number that can
+message up to 5 phone numbers you verify; no business verification or payment is needed.
+No domain is needed: Meta delivers messages to your Render address.
 
-1. In Telegram, open **@BotFather**, send `/newbot`, choose a display name and a username
-   ending in `bot`. BotFather replies with a **token** (`123456789:AAH…`). Keep it secret.
-2. Generate a webhook secret: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`
-3. Render → `support-desk-api` → **Environment**: set `TELEGRAM_BOT_TOKEN`,
-   `TELEGRAM_WEBHOOK_SECRET` and `TELEGRAM_BOT_USERNAME` (without `@`). Wait for the redeploy.
-4. Register the webhook once, from `server/` with the same three values in your local `.env`:
-   `npm run telegram -- webhook https://support-desk-api.onrender.com`
-   (`npm run telegram -- info` shows the status and the last delivery error, if any).
-5. Customers open **Settings → Telegram → Connect Telegram** and tap **Open in Telegram**.
+**Create the app**
 
-To try the bot on your own computer instead, put the same values in `server/.env` and run
-`npm run telegram -- poll` (it removes the webhook; run step 4 again before going live).
+1. Go to https://developers.facebook.com, log in with Facebook, and register as a developer.
+2. **My Apps → Create app**. Choose the WhatsApp / "Connect with customers through WhatsApp"
+   use case (or type **Business**), and add the **WhatsApp** product.
+3. **WhatsApp → API Setup**:
+   - Copy the **Phone number ID** (not the phone number) → `WHATSAPP_PHONE_NUMBER_ID`.
+   - Press **Generate access token** → `WHATSAPP_ACCESS_TOKEN`. This token expires after
+     24 hours; for a lasting one, see "Permanent token" below.
+   - Under **To**, add your own WhatsApp number and confirm the code WhatsApp sends you.
+   - Note the test number shown under **From** (digits only) → `WHATSAPP_BUSINESS_NUMBER`.
+4. **App settings → Basic → App secret → Show** → `WHATSAPP_APP_SECRET`.
+5. Choose a verify token (any random string):
+   `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"` → `WHATSAPP_VERIFY_TOKEN`.
+
+**Connect it**
+
+6. Render → `support-desk-api` → **Environment**: set the five `WHATSAPP_*` values and wait
+   for the redeploy.
+7. Meta → **WhatsApp → Configuration → Webhook → Edit**:
+   - Callback URL: `https://support-desk-api.onrender.com/api/whatsapp/webhook`
+   - Verify token: the same `WHATSAPP_VERIFY_TOKEN`
+   - Press **Verify and save**, then under **Webhook fields** subscribe to **messages**.
+8. Customers open **Settings → WhatsApp → Connect WhatsApp** and press **Open WhatsApp**.
+
+`npm run whatsapp -- check` (from `server/`, with the values in `server/.env`) confirms the
+token and phone number ID work. `npm run whatsapp -- send 923001234567 Hello` sends a test
+message to a verified number.
+
+**Testing on your own computer:** Meta needs a public https address. Install Cloudflare's
+tunnel (`winget install --id Cloudflare.cloudflared`), start the API, then run
+`cloudflared tunnel --url http://localhost:5001`. It prints a `https://….trycloudflare.com`
+address; use `<that address>/api/whatsapp/webhook` as the callback URL in step 7. The address
+changes each time you start the tunnel, so update it in Meta each time.
+
+**Permanent token:** in Meta Business Settings → **Users → System users**, add a system user,
+give it the app and the WhatsApp account, and generate a token with the
+`whatsapp_business_messaging` and `whatsapp_business_management` permissions.
 
 ## Things to know
 
-- **Telegram and the free plan:** when the service is asleep, the first Telegram message wakes
-  it, so that first reply can take up to a minute. Telegram retries delivery automatically.
+- **WhatsApp's 24-hour rule:** the business can only send free-form messages within 24 hours
+  of the customer's last message. Staff replies sent later cannot reach WhatsApp (they are
+  still in **My requests** on the website, and the failure is logged).
+- **WhatsApp and the free plan:** when the service is asleep, the first message wakes it, so
+  that reply can take up to a minute. Meta retries delivery; duplicates are ignored.
 
 - **Free web service sleeps** after ~15 minutes without traffic; the next request takes
   ~30–60 seconds while it wakes. Upgrade the service plan to avoid this.

@@ -12,8 +12,6 @@ import type {
   SearchResult,
   ServiceIncident,
   StaffMember,
-  TelegramLinkCode,
-  TelegramLinkStatus,
   TicketDetail,
   TicketList,
   TicketMessage,
@@ -22,6 +20,8 @@ import type {
   UploadedDocument,
   User,
   UserList,
+  WhatsAppLinkCode,
+  WhatsAppLinkStatus,
 } from '../types/api';
 
 function queryString(params: Record<string, string | number | undefined>): string {
@@ -273,12 +273,12 @@ export const api = {
     ).then((b) => b.document);
   },
 
-  telegramStatus: () => request<TelegramLinkStatus>('/telegram/link'),
+  whatsappStatus: () => request<WhatsAppLinkStatus>('/whatsapp/link'),
 
-  createTelegramLinkCode: () =>
-    request<TelegramLinkCode>('/telegram/link-code', { method: 'POST' }),
+  createWhatsAppLinkCode: () =>
+    request<WhatsAppLinkCode>('/whatsapp/link-code', { method: 'POST' }),
 
-  unlinkTelegram: () => request('/telegram/link', { method: 'DELETE' }),
+  unlinkWhatsApp: () => request('/whatsapp/link', { method: 'DELETE' }),
 
   listIncidents: (includeResolved = false) =>
     request<{ incidents: ServiceIncident[] }>(

@@ -1826,19 +1826,19 @@ input[aria-invalid='true'] {
   box-shadow: 0 6px 16px rgba(14, 143, 143, 0.3);
 }
 
-/* Telegram link code in Settings. */
-.telegram-code {
+/* WhatsApp link code in Settings. */
+.link-code {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
 }
 
-.telegram-code p {
+.link-code p {
   margin: 0;
 }
 
-.telegram-code-value {
+.link-code-value {
   padding: 10px 14px;
   border: 1px dashed var(--border);
   border-radius: var(--radius-sm);
