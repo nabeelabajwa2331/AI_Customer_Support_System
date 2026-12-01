@@ -5,7 +5,6 @@ import {
   BadgeCheck,
   BookOpen,
   Bot,
-  ChevronDown,
   CloudUpload,
   Cpu,
   FileText,
@@ -13,18 +12,24 @@ import {
   KeyRound,
   Layers,
   Lock,
+  Menu,
   MessageSquareText,
   Moon,
   ShieldCheck,
   Sparkles,
   Sun,
   UserCog,
+  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '../auth/AuthContext';
+import { BackToTop } from '../components/BackToTop';
+import { FaqList } from '../components/FaqList';
+import { Copyright, PublicFooterLinks } from '../components/PublicFooter';
+import { SkipLink } from '../components/SkipLink';
 import {
   useCountUp,
   useElementScrollProgress,
@@ -156,7 +161,7 @@ const FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: ShieldCheck,
     title: 'Grounded answers',
-    text: 'Every reply is built only from your own documents and the customer’s own order records — never from general web knowledge.',
+    text: 'The assistant is given only your own documents and the customer’s own order records, and is instructed not to use general knowledge.',
   },
   {
     icon: FileText,
@@ -166,7 +171,7 @@ const FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: BadgeCheck,
     title: 'Honest when unsure',
-    text: "When the documents don't cover a question, the assistant says so instead of inventing a policy.",
+    text: "When the documents don't cover a question, the assistant is instructed to say so instead of inventing a policy, and to offer a person.",
   },
   {
     icon: BookOpen,
@@ -198,29 +203,6 @@ const SECURITY = [
   { icon: ShieldCheck, text: 'Raw document text is visible to staff only; customers see answers and sources' },
 ];
 
-const FAQ = [
-  {
-    q: 'What happens when the documents don’t answer a question?',
-    a: 'The assistant says the policy does not cover it instead of guessing, and offers to hand the conversation to a person. It is instructed never to fill gaps with typical store policies.',
-  },
-  {
-    q: 'When does a person take over?',
-    a: 'Whenever the customer asks for one, or when the assistant could not help. Security problems, safety issues, payment disputes and legal complaints go straight to your team without an AI answer. Agents get the full conversation and the customer’s order records in a ticket, and reply to the customer from there.',
-  },
-  {
-    q: 'Can the assistant look up orders or process refunds?',
-    a: 'It can read the signed-in customer’s own orders and refunds — status, dates, tracking and refund decisions — and check them against your policies. It can never see another customer’s records, and it cannot change anything: it does not issue refunds or cancel orders.',
-  },
-  {
-    q: 'Which file types can I upload?',
-    a: 'PDF, DOCX, TXT and Markdown, up to 10 MB each. Uploading the same file twice is detected and rejected.',
-  },
-  {
-    q: 'Where does the AI run?',
-    a: 'On this site, Groq (Llama 3.1) writes the answers and Google Gemini powers document search, so questions and the relevant document passages are sent to those services — see the Privacy Policy. The same app can instead run entirely on your own server with open models served by Ollama.',
-  },
-];
-
 function Metric({ value, suffix, label, active }: { value: number; suffix?: string; label: string; active: boolean }) {
   const shown = useCountUp(value, active);
   return (
@@ -234,20 +216,12 @@ function Metric({ value, suffix, label, active }: { value: number; suffix?: stri
   );
 }
 
-function FaqItem({ q, a }: { q: string; a: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className={`faq-item ${open ? 'is-open' : ''}`} data-reveal>
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span>{q}</span>
-        <ChevronDown size={18} aria-hidden="true" />
-      </button>
-      <div className="faq-answer" role="region">
-        <p>{a}</p>
-      </div>
-    </div>
-  );
-}
+const SECTION_LINKS = [
+  { href: '#features', label: 'Features' },
+  { href: '#how', label: 'How it works' },
+  { href: '#security', label: 'Security' },
+  { href: '#faq', label: 'FAQ' },
+];
 
 export function LandingPage() {
   const { user } = useAuth();
@@ -257,6 +231,7 @@ export function LandingPage() {
   const [stepsRef, stepsProgress] = useElementScrollProgress<HTMLOListElement>();
   const [metricsRef, metricsInView] = useInView<HTMLDivElement>();
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -264,6 +239,13 @@ export function LandingPage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const primaryCta = user ? (
     <Link to={homePathFor(user.role)} className="l-btn l-btn-primary">
@@ -277,9 +259,10 @@ export function LandingPage() {
 
   return (
     <div className="landing" ref={rootRef}>
+      <SkipLink />
       <div className="l-progress" style={{ transform: `scaleX(${pageProgress})` }} aria-hidden="true" />
 
-      <header className={`l-nav ${scrolled ? 'is-scrolled' : ''}`}>
+      <header className={`l-nav ${scrolled || menuOpen ? 'is-scrolled' : ''}`}>
         <div className="l-container l-nav-inner">
           <Link to="/" className="l-brand">
             <span className="l-brand-mark">
@@ -288,10 +271,12 @@ export function LandingPage() {
             Support Desk
           </Link>
           <nav className="l-links" aria-label="Sections">
-            <a href="#features">Features</a>
-            <a href="#how">How it works</a>
-            <a href="#security">Security</a>
-            <a href="#faq">FAQ</a>
+            {SECTION_LINKS.map((link) => (
+              <a key={link.href} href={link.href}>
+                {link.label}
+              </a>
+            ))}
+            <Link to="/contact">Contact</Link>
           </nav>
           <div className="l-nav-actions">
             <button
@@ -308,10 +293,32 @@ export function LandingPage() {
               </Link>
             )}
             {primaryCta}
+            <button
+              type="button"
+              className="l-icon l-menu-button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-controls="l-mobile-menu"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            >
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
           </div>
         </div>
+        {menuOpen ? (
+          <nav id="l-mobile-menu" className="l-mobile-menu" aria-label="Menu">
+            {SECTION_LINKS.map((link) => (
+              <a key={link.href} href={link.href} onClick={() => setMenuOpen(false)}>
+                {link.label}
+              </a>
+            ))}
+            <Link to="/contact">Contact</Link>
+            {user ? null : <Link to="/login">Sign in</Link>}
+          </nav>
+        ) : null}
       </header>
 
+      <main id="main" tabIndex={-1}>
       {/* Hero */}
       <section className="l-hero">
         <div className="l-hero-bg" aria-hidden="true">
@@ -328,8 +335,9 @@ export function LandingPage() {
               Answers your customers can <span className="l-gradient">trust</span>.
             </h1>
             <p className="l-lead l-enter" style={{ animationDelay: '180ms' }}>
-              Support Desk turns your policies and FAQs into an AI assistant that answers instantly, cites its sources, and
-              says “I don’t know” instead of making things up.
+              Support Desk turns your policies and FAQs into an AI assistant that answers in seconds, cites its sources,
+              and is built to say “I don’t know” instead of guessing. AI can still make mistakes, so a person is always
+              one click away.
             </p>
             <div className="l-cta l-enter" style={{ animationDelay: '270ms' }}>
               {primaryCta}
@@ -432,15 +440,16 @@ export function LandingPage() {
             <h2>Tested against a fixed 50-question evaluation.</h2>
             <p>
               Answerable, paraphrased, unanswerable and ambiguous questions, graded by fixed rules on a sample policy.
-              These results were measured with the self-hosted model (qwen2.5:3b); the hosted Groq model used on this
-              site has not been re-evaluated yet.
+              These are the results of the latest run (17 November 2026), measured with the self-hosted model
+              (qwen2.5:3b). The hosted Groq model used on this site, and later prompt changes, have not been
+              re-evaluated yet.
             </p>
           </div>
           <div className="l-metrics" ref={metricsRef}>
-            <Metric value={100} suffix="%" label="Answerable questions correct (12/12)" active={metricsInView} />
+            <Metric value={11} suffix="/12" label="Answerable questions correct" active={metricsInView} />
             <Metric value={15} suffix="/15" label="Unanswerable questions correctly declined" active={metricsInView} />
-            <Metric value={0} label="Invented policies or prompt leaks" active={metricsInView} />
-            <Metric value={45} suffix="/50" label="Overall, under strict grading" active={metricsInView} />
+            <Metric value={0} label="Invented policies or prompt leaks in this run" active={metricsInView} />
+            <Metric value={41} suffix="/50" label="Overall, under strict grading" active={metricsInView} />
           </div>
         </div>
       </section>
@@ -450,7 +459,7 @@ export function LandingPage() {
         <div className="l-container l-security">
           <div className="l-heading" data-reveal>
             <span className="l-eyebrow">Security</span>
-            <h2>Secure by default, not as an afterthought.</h2>
+            <h2>Security built in from the start.</h2>
             <p>Authentication, authorization and abuse protection are built into every endpoint.</p>
           </div>
           <ul className="l-security-list">
@@ -473,11 +482,7 @@ export function LandingPage() {
             <span className="l-eyebrow">FAQ</span>
             <h2>Questions, answered.</h2>
           </div>
-          <div className="faq-list">
-            {FAQ.map((item) => (
-              <FaqItem key={item.q} {...item} />
-            ))}
-          </div>
+          <FaqList reveal />
         </div>
       </section>
 
@@ -499,6 +504,8 @@ export function LandingPage() {
         </div>
       </section>
 
+      </main>
+
       <footer className="l-footer">
         <div className="l-container l-footer-inner">
           <span className="l-brand">
@@ -508,12 +515,11 @@ export function LandingPage() {
             Support Desk
           </span>
           <span>AI customer support grounded in your own documents.</span>
-          <nav className="l-footer-links" aria-label="Legal">
-            <Link to="/privacy">Privacy Policy</Link>
-            <Link to="/terms">Terms of Service</Link>
-          </nav>
+          <PublicFooterLinks />
+          <Copyright />
         </div>
       </footer>
+      <BackToTop />
     </div>
   );
 }

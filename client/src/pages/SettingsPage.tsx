@@ -8,6 +8,7 @@ import {
   Moon,
   Palette,
   Sun,
+  Trash2,
   UserRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -17,6 +18,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth/AuthContext';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Alert } from '../components/Feedback';
 import { ROLE_LABEL } from '../components/Layout';
 import { PageHeader } from '../components/PageHeader';
@@ -275,7 +277,81 @@ function SecurityTab() {
           </button>
         </div>
       </section>
+
+      <DeleteAccountCard />
     </div>
+  );
+}
+
+function DeleteAccountCard() {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!user) return null;
+  const matches = typed.trim().toLowerCase() === user.email.toLowerCase();
+
+  async function confirmDelete() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteAccount(typed);
+      await signOut();
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete your account.');
+      setBusy(false);
+    }
+  }
+
+  function close() {
+    setOpen(false);
+    setTyped('');
+    setError(null);
+  }
+
+  return (
+    <section className="card form-card danger-zone">
+      <div className="form-card-head">
+        <h2>Delete account</h2>
+        <p className="muted">
+          Permanently deletes your account, sessions, linked WhatsApp number, orders, conversations and support
+          requests. Questions you asked stay in the statistics without your name. This cannot be undone.
+        </p>
+      </div>
+      <div className="form-actions start">
+        <button type="button" className="button button-danger" onClick={() => setOpen(true)}>
+          <Trash2 size={16} aria-hidden="true" /> Delete my account
+        </button>
+      </div>
+
+      {open ? (
+        <ConfirmDialog
+          title="Delete your account?"
+          confirmLabel={busy ? 'Deleting' : 'Delete account'}
+          busy={busy}
+          confirmDisabled={!matches}
+          onConfirm={() => void confirmDelete()}
+          onCancel={close}
+        >
+          <p>This cannot be undone. Type your email address to confirm.</p>
+          {error ? <Alert tone="error">{error}</Alert> : null}
+          <label className="field">
+            <span>Email address</span>
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={user.email}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+        </ConfirmDialog>
+      ) : null}
+    </section>
   );
 }
 

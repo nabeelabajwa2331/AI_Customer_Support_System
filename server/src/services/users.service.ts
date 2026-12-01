@@ -13,6 +13,8 @@ export interface AdminUserSummary {
   updatedAt: Date;
   questionCount: number;
   documentCount: number;
+  /** e.g. "newsletter / email"; null when unknown or not consented. */
+  signupSource: string | null;
 }
 
 export interface UserListResult {
@@ -37,8 +39,18 @@ const userSelect = {
   role: true,
   createdAt: true,
   updatedAt: true,
+  signupSource: true,
   _count: { select: { chatLogs: true, knowledgeDocuments: true } },
 } as const;
+
+function describeSource(value: Prisma.JsonValue | null): string | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { source, medium, campaign } = value as Record<string, unknown>;
+  const parts = [source, medium, campaign].filter(
+    (part): part is string => typeof part === 'string',
+  );
+  return parts.length > 0 ? parts.join(' / ') : null;
+}
 
 type UserRow = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 
@@ -52,6 +64,7 @@ function toSummary(row: UserRow): AdminUserSummary {
     updatedAt: row.updatedAt,
     questionCount: row._count.chatLogs,
     documentCount: row._count.knowledgeDocuments,
+    signupSource: describeSource(row.signupSource),
   };
 }
 

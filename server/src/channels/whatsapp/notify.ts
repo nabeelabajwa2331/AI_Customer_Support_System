@@ -5,6 +5,8 @@ import { prisma } from '../../lib/prisma.js';
 import { sendText } from './whatsapp.client.js';
 import { whatsappEnabled } from './whatsapp.config.js';
 
+const OPT_OUT = 'Reply STOP to stop messages from us.';
+
 async function notify(ticketId: string, text: (number: number) => string): Promise<void> {
   if (!whatsappEnabled()) return;
   try {
@@ -13,7 +15,7 @@ async function notify(ticketId: string, text: (number: number) => string): Promi
       select: { number: true, customer: { select: { whatsappNumber: true } } },
     });
     const to = ticket?.customer.whatsappNumber;
-    if (to) await sendText(to, text(ticket.number));
+    if (to) await sendText(to, `${text(ticket.number)}\n\n${OPT_OUT}`);
   } catch (error) {
     console.error(
       `[whatsapp] Could not notify a customer: ${error instanceof Error ? error.message : 'unknown error'}`,

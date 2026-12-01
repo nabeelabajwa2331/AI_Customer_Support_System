@@ -31,6 +31,10 @@ model User {
   role         Role     @default(CUSTOMER)
   // WhatsApp number (digits only, e.g. 923001234567) linked via WhatsAppLinkCode.
   whatsappNumber String?  @unique @map("whatsapp_number") @db.VarChar(20)
+  // When the user accepted the Terms and confirmed the minimum age.
+  termsAcceptedAt DateTime? @map("terms_accepted_at")
+  // Campaign (utm_*) parameters at sign-up, stored only with the visitor's consent.
+  signupSource Json? @map("signup_source")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 

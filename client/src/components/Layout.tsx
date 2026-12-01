@@ -9,7 +9,9 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
+  MessageCircleQuestion,
   Moon,
+  Search,
   Settings,
   Sun,
   Users,
@@ -22,6 +24,10 @@ import { STAFF_ROLES, useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import type { Role } from '../types/api';
 import { Avatar } from './Avatar';
+import { BackToTop } from './BackToTop';
+import { SearchDialog } from './SearchDialog';
+import type { SearchEntry } from './SearchDialog';
+import { SkipLink } from './SkipLink';
 
 interface NavItem {
   to: string;
@@ -43,8 +49,25 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   { title: 'Administration', items: [{ to: '/users', label: 'Users', icon: Users, roles: ['ADMIN'] }] },
-  { title: 'Account', items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
+  {
+    title: 'Account',
+    items: [
+      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/contact', label: 'Help & contact', icon: MessageCircleQuestion },
+    ],
+  },
 ];
+
+const PAGE_DESCRIPTIONS: Record<string, string> = {
+  '/overview': 'Questions, answers and unanswered topics',
+  '/tickets': 'Support requests handed to a person',
+  '/assistant': 'Ask about orders, refunds and policies',
+  '/knowledge': 'Documents the assistant answers from',
+  '/status': 'Known service problems',
+  '/users': 'Accounts and roles',
+  '/settings': 'Profile, password, WhatsApp, theme, delete account',
+  '/contact': 'Ways to reach a person, and FAQ',
+};
 
 export const ROLE_LABEL: Record<Role, string> = {
   ADMIN: 'Administrator',
@@ -116,15 +139,38 @@ export function Layout() {
   const { resolved, toggle } = useTheme();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      } else if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (!user) return null;
 
   const visible = (item: NavItem) => !item.roles || item.roles.includes(user.role);
+  const searchPages: SearchEntry[] = NAV_SECTIONS.flatMap((section) =>
+    section.items.filter(visible).map((item) => ({
+      title: item.label,
+      description: PAGE_DESCRIPTIONS[item.to] ?? '',
+      to: item.to,
+      kind: 'page' as const,
+    })),
+  );
 
   return (
     <div className="shell">
+      <SkipLink />
       <aside className={`sidebar ${menuOpen ? 'is-open' : ''}`} aria-label="Main navigation">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -182,6 +228,17 @@ export function Layout() {
           >
             <Menu size={20} />
           </button>
+          <button
+            type="button"
+            className="topbar-search"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search the site"
+            aria-keyshortcuts="Control+K"
+          >
+            <Search size={16} aria-hidden="true" />
+            <span>Search…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <div className="topbar-spacer" />
           <button
             type="button"
@@ -194,10 +251,12 @@ export function Layout() {
           </button>
           <UserMenu />
         </header>
-        <main className="content">
+        <main id="main" className="content" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
+      <BackToTop />
+      {searchOpen ? <SearchDialog pages={searchPages} onClose={() => setSearchOpen(false)} /> : null}
     </div>
   );
 }

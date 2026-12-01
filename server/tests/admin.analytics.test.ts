@@ -1,4 +1,4 @@
-import type { ChatOutcome, Role } from '@prisma/client';
+﻿import type { ChatOutcome, Role } from '@prisma/client';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 
@@ -26,7 +26,7 @@ afterAll(async () => {
 
 async function account(name: string, role: Role) {
   const email = `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`;
-  await request(app).post('/api/auth/register').send({ name, email, password: PASSWORD });
+  await request(app).post('/api/auth/register').send({ name, email, password: PASSWORD, acceptTerms: true, ageConfirmed: true });
   const user = await prisma.user.update({ where: { email }, data: { role } });
   const login = await request(app).post('/api/auth/login').send({ email, password: PASSWORD });
   return { id: user.id, token: login.body.accessToken as string };

@@ -90,7 +90,13 @@ async function customerToken() {
   const email = 'ayesha@example.com';
   await request(app)
     .post('/api/auth/register')
-    .send({ name: 'Ayesha', email, password: 'CorrectHorse123' });
+    .send({
+      name: 'Ayesha',
+      email,
+      password: 'CorrectHorse123',
+      acceptTerms: true,
+      ageConfirmed: true,
+    });
   const login = await request(app)
     .post('/api/auth/login')
     .send({ email, password: 'CorrectHorse123' });

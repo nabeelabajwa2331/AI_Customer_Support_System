@@ -230,6 +230,8 @@ export interface SearchResult {
 export interface AdminUser extends User {
   questionCount: number;
   documentCount: number;
+  /** Campaign that brought the user, only when they consented; absent from older servers. */
+  signupSource?: string | null;
 }
 
 export interface UserList {

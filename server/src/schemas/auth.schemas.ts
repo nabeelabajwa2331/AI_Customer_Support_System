@@ -17,10 +17,32 @@ const passwordSchema = z
   .min(8, 'Password must be at least 8 characters')
   .max(72, 'Password must be at most 72 characters');
 
+/** Minimum age to create an account; younger users need a parent or guardian. */
+export const MINIMUM_AGE = 16;
+
+const utmValue = z.string().trim().min(1).max(100).optional();
+
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(120, 'Name is too long'),
   email: emailSchema,
   password: passwordSchema,
+  acceptTerms: z.literal(true, 'You must accept the Terms of Service and Privacy Policy'),
+  ageConfirmed: z.literal(true, `You must be at least ${MINIMUM_AGE} years old`),
+  // Sent only when the visitor allowed optional cookies.
+  utm: z
+    .object({
+      source: utmValue,
+      medium: utmValue,
+      campaign: utmValue,
+      term: utmValue,
+      content: utmValue,
+    })
+    .strict()
+    .optional(),
+});
+
+export const deleteAccountSchema = z.object({
+  confirmEmail: z.string().trim().min(1, 'Type your email address to confirm').max(255),
 });
 
 export const loginSchema = z.object({

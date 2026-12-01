@@ -90,6 +90,10 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
     throw conflict('An account with this email already exists');
   }
 
+  const utm = Object.fromEntries(
+    Object.entries(input.utm ?? {}).filter(([, value]) => value !== undefined),
+  );
+
   const user = await prisma.user.create({
     data: {
       name: input.name,
@@ -97,10 +101,43 @@ export async function register(input: RegisterInput): Promise<PublicUser> {
       passwordHash: await hashPassword(input.password),
       // Public registration is always CUSTOMER; privileged roles are trusted-only.
       role: 'CUSTOMER',
+      termsAcceptedAt: new Date(),
+      ...(Object.keys(utm).length > 0 ? { signupSource: utm } : {}),
     },
   });
 
   return toPublicUser(user);
+}
+
+/** The last administrator cannot delete their own account. */
+export async function deleteOwnAccount(userId: string, confirmEmail: string): Promise<void> {
+  await prisma.$transaction(
+    async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { email: true, role: true },
+      });
+      if (!user) throw unauthorized('Account not found');
+      if (confirmEmail.trim().toLowerCase() !== user.email) {
+        throw new AppError(
+          400,
+          'CONFIRMATION_MISMATCH',
+          'The email address does not match your account.',
+        );
+      }
+      if (user.role === 'ADMIN' && (await tx.user.count({ where: { role: 'ADMIN' } })) <= 1) {
+        throw new AppError(
+          409,
+          'LAST_ADMIN',
+          'You are the only administrator. Make someone else an administrator first.',
+        );
+      }
+      // Sessions, orders, conversations and tickets cascade; question history
+      // and uploaded documents stay without the author.
+      await tx.user.delete({ where: { id: userId } });
+    },
+    { isolationLevel: 'Serializable' },
+  );
 }
 
 export async function login(input: LoginInput): Promise<AuthTokens> {
@@ -184,6 +221,8 @@ export async function loginWithGoogle(
       // impossible until a password-reset feature exists.
       passwordHash: await hashPassword(generateOpaqueToken()),
       role: 'CUSTOMER',
+      // The Google button is shown with the Terms and minimum-age notice.
+      termsAcceptedAt: new Date(),
     },
   });
 

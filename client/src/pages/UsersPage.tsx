@@ -227,7 +227,14 @@ export function UsersPage() {
                         </select>
                       </td>
                       <td className="num hide-sm">{formatCount(user.questionCount)}</td>
-                      <td className="hide-sm">{formatDate(user.createdAt)}</td>
+                      <td className="hide-sm">
+                        {formatDate(user.createdAt)}
+                        {user.signupSource ? (
+                          <span className="doc-meta" title="Campaign link used to sign up">
+                            via {user.signupSource}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="row-actions">
                         {isMe ? null : (
                           <button

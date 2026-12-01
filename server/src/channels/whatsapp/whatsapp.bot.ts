@@ -34,13 +34,13 @@ export const TEXT = {
     '3. Send me the message it shows, like: LINK ABCD2345',
   ].join('\n'),
   welcomeLinked: (name: string) =>
-    `Hi ${name}! Ask me about your orders, refunds or our policies.\n\nReply NEW to start a new conversation, HUMAN to talk to a person, or UNLINK to disconnect this number.`,
+    `Hi ${name}! Ask me about your orders, refunds or our policies.\n\nReply NEW to start a new conversation, HUMAN to talk to a person, or STOP to disconnect this number.`,
   linked: (name: string) =>
     `Done! This number is now linked to ${name}'s account. Ask me about your orders, refunds or our policies.`,
   badCode:
     "That code didn't work. Codes can be used once and expire after 10 minutes. Create a new one in Settings on the website and send LINK followed by the code.",
   unlinked:
-    'This number is no longer linked to your account. Send HELP to see how to link it again.',
+    "This number is no longer linked to your account, and you won't get any more messages from us here. Send HELP to see how to link it again.",
   notLinked: "This number isn't linked to an account. Send HELP to see how to link it.",
   newConversation: 'Started a new conversation. What can I help you with?',
   needsLinkForPerson:
@@ -122,7 +122,8 @@ export function parseCommand(text: string): Command | null {
 
   const word = message.toLowerCase().replace(/[.!]+$/, '');
   if (['help', 'hi', 'hello', 'start', 'menu'].includes(word)) return { kind: 'help' };
-  if (word === 'unlink') return { kind: 'unlink' };
+  // STOP is the usual opt-out word for business messages.
+  if (['unlink', 'stop', 'unsubscribe'].includes(word)) return { kind: 'unlink' };
   if (word === 'new') return { kind: 'new' };
   return null;
 }

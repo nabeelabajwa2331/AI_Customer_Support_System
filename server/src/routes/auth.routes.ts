@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { validateBody } from '../middleware/validate.js';
 import {
   changePasswordSchema,
+  deleteAccountSchema,
   googleLoginSchema,
   loginSchema,
   refreshSchema,
@@ -70,6 +71,17 @@ authRouter.patch('/me', authenticate, validateBody(updateProfileSchema), async (
   const user = await authService.updateProfile(req.user!.id, req.body.name);
   res.status(200).json({ success: true, user });
 });
+
+authRouter.delete(
+  '/me',
+  authenticate,
+  authRateLimiter,
+  validateBody(deleteAccountSchema),
+  async (req, res) => {
+    await authService.deleteOwnAccount(req.user!.id, req.body.confirmEmail);
+    res.status(200).json({ success: true, message: 'Account deleted' });
+  },
+);
 
 authRouter.post(
   '/change-password',

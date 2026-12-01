@@ -1,10 +1,15 @@
 import { Compass } from 'lucide-react';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AuthProvider, STAFF_ROLES, useAuth } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
+import { CookieBanner } from './components/CookieBanner';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { EmptyState } from './components/Feedback';
+import { captureUtm } from './lib/utm';
+import { ContactPage } from './pages/ContactPage';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { AssistantPage } from './pages/AssistantPage';
@@ -52,6 +57,9 @@ export function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/terms" element={<LegalPage kind="terms" />} />
+      <Route path="/refunds" element={<LegalPage kind="refunds" />} />
+      <Route path="/cookies" element={<LegalPage kind="cookies" />} />
+      <Route path="/contact" element={<ContactPage />} />
       <Route
         element={
           <RequireAuth>
@@ -105,10 +113,15 @@ export function AppRoutes() {
 
 /** Everything except the router, so tests can supply a MemoryRouter. */
 export function AppProviders({ children }: { children: ReactNode }) {
+  useEffect(() => captureUtm(), []);
+
   return (
     <ThemeProvider>
       <ToastProvider>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <ErrorBoundary>{children}</ErrorBoundary>
+          <CookieBanner />
+        </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
   );

@@ -96,6 +96,8 @@ describe('parseCommand', () => {
     ['help!', { kind: 'help' }],
     ['NEW', { kind: 'new' }],
     ['unlink', { kind: 'unlink' }],
+    ['STOP', { kind: 'unlink' }],
+    ['unsubscribe', { kind: 'unlink' }],
     ['human', { kind: 'human', note: '' }],
     ['Agent: please call me', { kind: 'human', note: 'please call me' }],
   ])('%s', (text, expected) => {
@@ -312,7 +314,7 @@ describe('a linked number', () => {
 
     expect(sendMock).toHaveBeenCalledWith(
       NUMBER,
-      `Support team replied to your request #${ticket.number}:\n\nWe have refunded you.\n\nReply here to answer them.`,
+      `Support team replied to your request #${ticket.number}:\n\nWe have refunded you.\n\nReply here to answer them.\n\nReply STOP to stop messages from us.`,
     );
   });
 

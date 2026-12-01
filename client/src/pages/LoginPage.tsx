@@ -7,6 +7,8 @@ import { useAuth } from '../auth/AuthContext';
 import { homePathFor } from '../lib/routes';
 import { Alert } from '../components/Feedback';
 import { GoogleSignIn } from '../components/GoogleSignIn';
+import { PasswordInput } from '../components/PasswordInput';
+import { SkipLink } from '../components/SkipLink';
 import { Spinner } from '../components/Spinner';
 import { ApiError } from '../lib/api';
 import type { User } from '../types/api';
@@ -14,6 +16,7 @@ import type { User } from '../types/api';
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="auth-shell">
+      <SkipLink />
       <section className="auth-aside" aria-hidden="true">
         <div className="brand">
           <span className="brand-mark">
@@ -33,7 +36,9 @@ export function AuthShell({ children }: { children: ReactNode }) {
           </ul>
         </div>
       </section>
-      <section className="auth-main">{children}</section>
+      <main id="main" className="auth-main" tabIndex={-1}>
+        {children}
+      </main>
     </div>
   );
 }
@@ -110,8 +115,7 @@ export function LoginPage() {
 
         <label className="field">
           <span>Password</span>
-          <input
-            type="password"
+          <PasswordInput
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -125,6 +129,10 @@ export function LoginPage() {
         </button>
 
         <GoogleSignIn onCredential={(c) => void handleGoogle(c)} onError={setError} />
+        <p className="field-hint center">
+          New to Support Desk? Continuing with Google creates an account, which means you agree to the{' '}
+          <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link> and confirm you are at least 16.
+        </p>
 
         <p className="auth-switch">
           New customer? <Link to="/register">Create an account</Link>

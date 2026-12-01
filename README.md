@@ -19,6 +19,15 @@ the policy documents. How it works:
 - Each answer returns `findings` (what was checked), which are shown in the chat
   and logged in `chat_logs.investigations`.
 
+## Website compliance
+
+`docs/COMPLIANCE.md` lists how the site handles each legal, privacy and
+accessibility item: the Privacy, Terms, Refund and Cookie pages; the cookie
+banner and optional UTM tracking; consent and the minimum age (16) at sign-up;
+self-service account deletion; colour contrast; keyboard use; and the
+third-party code in use. Set `VITE_SUPPORT_EMAIL` when building the client to
+show a support email on the Contact page.
+
 ## Channels: web chat and WhatsApp
 
 Both channels use the same decision logic

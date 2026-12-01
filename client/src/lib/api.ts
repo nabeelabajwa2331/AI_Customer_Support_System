@@ -23,6 +23,7 @@ import type {
   WhatsAppLinkCode,
   WhatsAppLinkStatus,
 } from '../types/api';
+import type { Utm } from './utm';
 
 function queryString(params: Record<string, string | number | undefined>): string {
   const query = new URLSearchParams();
@@ -178,12 +179,20 @@ export const api = {
   login: (email: string, password: string) =>
     request<AuthTokens>('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
 
-  register: (name: string, email: string, password: string) =>
-    request<{ user: User }>('/auth/register', {
-      method: 'POST',
-      body: { name, email, password },
-      auth: false,
-    }),
+  register: (input: {
+    name: string;
+    email: string;
+    password: string;
+    acceptTerms: boolean;
+    ageConfirmed: boolean;
+    utm?: Utm;
+  }) => request<{ user: User }>('/auth/register', { method: 'POST', body: input, auth: false }),
+
+  /** Permanently deletes the signed-in user's account. */
+  deleteAccount: async (confirmEmail: string) => {
+    await request('/auth/me', { method: 'DELETE', body: { confirmEmail } });
+    setSession(null);
+  },
 
   logout: async () => {
     const refreshToken = readRefreshToken();

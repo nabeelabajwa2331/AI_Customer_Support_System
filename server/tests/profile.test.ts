@@ -14,7 +14,9 @@ afterAll(async () => {
 });
 
 async function signedIn() {
-  await request(app).post('/api/auth/register').send(USER);
+  await request(app)
+    .post('/api/auth/register')
+    .send({ ...USER, acceptTerms: true, ageConfirmed: true });
   const res = await request(app)
     .post('/api/auth/login')
     .send({ email: USER.email, password: USER.password });

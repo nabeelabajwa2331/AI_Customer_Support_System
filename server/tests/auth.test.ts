@@ -9,7 +9,13 @@ import { resetDatabase } from './helpers/db.js';
 
 const app = createApp();
 
-const VALID = { name: 'Ada Lovelace', email: 'Ada@Example.com', password: 'SuperSecret123' };
+const VALID = {
+  name: 'Ada Lovelace',
+  email: 'Ada@Example.com',
+  password: 'SuperSecret123',
+  acceptTerms: true,
+  ageConfirmed: true,
+};
 
 beforeEach(resetDatabase);
 afterAll(async () => {
@@ -74,6 +80,89 @@ describe('POST /api/auth/register', () => {
 
     const shortPassword = await register({ password: 'short' });
     expect(shortPassword.status).toBe(400);
+  });
+
+  it.each([
+    ['without accepting the terms', { acceptTerms: undefined }],
+    ['with the terms box unticked', { acceptTerms: false }],
+    ['without confirming the minimum age', { ageConfirmed: undefined }],
+    ['with the age box unticked', { ageConfirmed: false }],
+  ])('refuses to register %s', async (_label, overrides) => {
+    const res = await register(overrides);
+
+    expect(res.status).toBe(400);
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('records when the terms were accepted', async () => {
+    await register();
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { email: 'ada@example.com' } });
+    expect(stored.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(stored.signupSource).toBeNull();
+  });
+
+  it('stores campaign parameters only when sent, and rejects unknown keys', async () => {
+    const res = await register({ utm: { source: 'newsletter', medium: 'email' } });
+    expect(res.status).toBe(201);
+    const stored = await prisma.user.findUniqueOrThrow({ where: { email: 'ada@example.com' } });
+    expect(stored.signupSource).toEqual({ source: 'newsletter', medium: 'email' });
+
+    const extra = await register({ email: 'b@example.com', utm: { source: 'x', ip: '1.2.3.4' } });
+    expect(extra.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/auth/me', () => {
+  async function signedIn() {
+    await register();
+    const res = await login('ada@example.com', VALID.password);
+    return res.body.accessToken as string;
+  }
+
+  it('deletes the account after the email is typed to confirm', async () => {
+    const token = await signedIn();
+
+    const res = await request(app)
+      .delete('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ confirmEmail: ' ADA@example.com ' });
+
+    expect(res.status).toBe(200);
+    expect(await prisma.user.count()).toBe(0);
+    expect(await prisma.refreshToken.count()).toBe(0);
+  });
+
+  it('keeps the account when the confirmation does not match', async () => {
+    const token = await signedIn();
+
+    const res = await request(app)
+      .delete('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ confirmEmail: 'someone@else.com' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('CONFIRMATION_MISMATCH');
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it('does not let the only administrator delete themselves', async () => {
+    const admin = await createUserWithRole('ADMIN', 'admin@example.com');
+    const login1 = await login('admin@example.com', 'StaffPass123');
+
+    const res = await request(app)
+      .delete('/api/auth/me')
+      .set('Authorization', `Bearer ${login1.body.accessToken}`)
+      .send({ confirmEmail: 'admin@example.com' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('LAST_ADMIN');
+    expect(await prisma.user.findUnique({ where: { id: admin.id } })).not.toBeNull();
+  });
+
+  it('requires sign-in', async () => {
+    const res = await request(app).delete('/api/auth/me').send({ confirmEmail: 'a@b.c' });
+    expect(res.status).toBe(401);
   });
 });
 

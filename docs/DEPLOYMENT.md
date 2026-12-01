@@ -48,6 +48,7 @@ Locally nothing changes: the defaults still use Ollama (`CHAT_PROVIDER=ollama`).
    | Key | Value |
    |---|---|
    | `VITE_API_BASE_URL` | `https://<your-api>.onrender.com/api` |
+   | `VITE_SUPPORT_EMAIL` | Optional: support email shown on the Contact page |
 4. **Deploy.** Copy the site address, e.g. `https://support-desk.vercel.app`.
 
 ## 3. Connect them

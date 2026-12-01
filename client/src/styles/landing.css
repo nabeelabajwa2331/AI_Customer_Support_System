@@ -185,7 +185,8 @@ html:has(.landing) {
 }
 
 .l-btn-primary {
-  background: linear-gradient(135deg, #2dc4c0, #0e8f8f);
+  /* Both ends keep white text above 4.5:1. */
+  background: linear-gradient(135deg, #0d8282, #08666a);
   color: #fff;
   box-shadow: 0 8px 24px -6px rgba(14, 143, 143, 0.6);
 }
@@ -1051,17 +1052,42 @@ html:has(.landing) {
   gap: 12px;
 }
 
-.l-footer-links {
+/* Mobile menu: the section links are hidden below 1000px. */
+.l-menu-button {
+  display: none;
+}
+
+.l-mobile-menu {
   display: flex;
-  gap: 18px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 16px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--page);
 }
 
-.l-footer-links a {
-  color: var(--text-muted);
+.l-mobile-menu a {
+  padding: 12px;
+  border-radius: 8px;
+  color: var(--text);
+  font-weight: 550;
+  text-decoration: none;
 }
 
-.l-footer-links a:hover {
-  color: var(--accent-text);
+.l-mobile-menu a:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+@media (max-width: 1000px) {
+  .l-menu-button {
+    display: grid;
+  }
+}
+
+@media (min-width: 1001px) {
+  .l-mobile-menu {
+    display: none;
+  }
 }
 
 /* ---------- Responsive ---------- */
