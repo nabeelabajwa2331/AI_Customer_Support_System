@@ -87,12 +87,18 @@ whatsappRouter.post('/webhook', (req, res) => {
     return;
   }
   if (!validSignature(req.rawBody, req.get('X-Hub-Signature-256'))) {
+    // Usually a wrong WHATSAPP_APP_SECRET when it happens to every call.
+    console.warn('[whatsapp] Rejected a webhook call with a missing or invalid signature.');
     res.status(401).json({ success: false, code: 'UNAUTHORIZED', message: 'Bad signature' });
     return;
   }
 
   res.status(200).json({ ok: true });
-  for (const message of extractMessages(req.body)) void handleWhatsAppMessage(message);
+  const messages = extractMessages(req.body);
+  for (const message of messages) {
+    console.log(`[whatsapp] Received a ${message.type} message from ...${message.from.slice(-4)}.`);
+  }
+  for (const message of messages) void handleWhatsAppMessage(message);
 });
 
 whatsappRouter.get('/link', authenticate, async (req, res) => {
