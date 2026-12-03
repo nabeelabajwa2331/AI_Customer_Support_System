@@ -41,8 +41,8 @@ Last reviewed: 2 December 2026. Each item says what the site does and where.
 | Browser | React, React Router, Lucide icons, Inter font | Bundled with the site; the font is self-hosted (no Google Fonts request). |
 | Browser | Google Identity Services (`accounts.google.com/gsi/client`) | Loaded only on the sign-in and sign-up pages, and only when Google sign-in is configured. Disclosed in the Cookie Policy. |
 | Browser | Analytics, ads, chat widgets, session recorders | None. |
-| Server | express, helmet, express-rate-limit, zod, jose, bcryptjs, prisma, multer, pdf-parse, mammoth, gpt-tokenizer, openai | The `openai` SDK only talks to the configured AI provider (Groq/Gemini). |
-| Server | Outgoing services | Groq, Google Gemini, Meta WhatsApp (if configured), Google (sign-in verification). All listed in the Privacy Policy. |
+| Server | express, helmet, express-rate-limit, zod, jose, bcryptjs, prisma, multer, pdf-parse, mammoth, gpt-tokenizer, openai | The `openai` SDK only talks to the configured AI provider (Groq and Cloudflare Workers AI). |
+| Server | Outgoing services | Groq, Cloudflare Workers AI, Meta WhatsApp (if configured), Google (sign-in verification). All listed in the Privacy Policy. |
 
 ## Licences
 

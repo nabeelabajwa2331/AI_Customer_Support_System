@@ -26,17 +26,25 @@ services:
         generateValue: true
       - key: TRUST_PROXY
         value: '1'
-      # Hosted AI: Groq for chat, Gemini for 768-dim embeddings.
+      # Hosted AI: Groq for chat, Cloudflare Workers AI for 768-dim embeddings.
+      # (Google's free Gemini API rejects requests from Render's Singapore region.)
       - key: CHAT_PROVIDER
         value: openai-compatible
       - key: CHAT_API_MODEL
-        value: llama-3.1-8b-instant
+        value: openai/gpt-oss-20b
       - key: CHAT_API_KEY
         sync: false
       - key: EMBEDDING_PROVIDER
         value: openai-compatible
+      # https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1
+      - key: EMBEDDING_API_BASE_URL
+        sync: false
       - key: EMBEDDING_API_MODEL
-        value: gemini-embedding-001
+        value: '@cf/baai/bge-base-en-v1.5'
+      # bge-base always returns 768 values and takes no `dimensions` parameter.
+      - key: EMBEDDING_API_SEND_DIMENSIONS
+        value: 'false'
+      # A Cloudflare API token made from the "Workers AI" template.
       - key: EMBEDDING_API_KEY
         sync: false
       # The Vercel URL, e.g. https://support-desk.vercel.app (no trailing slash).

@@ -38,6 +38,6 @@ export const FAQ: FaqEntry[] = [
   },
   {
     q: 'Where does the AI run?',
-    a: 'On this site, Groq (Llama 3.1) writes the answers and Google Gemini powers document search, so questions and the relevant document passages are sent to those services — see the Privacy Policy. The same app can instead run on your own server with open models served by Ollama.',
+    a: 'On this site, Groq (gpt-oss-20b) writes the answers and Cloudflare Workers AI powers document search, so questions and the relevant document passages are sent to those services — see the Privacy Policy. The same app can instead run on your own server with open models served by Ollama.',
   },
 ];

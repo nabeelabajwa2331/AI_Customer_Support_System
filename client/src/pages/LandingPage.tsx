@@ -186,7 +186,7 @@ const FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: Cpu,
     title: 'Choose where the AI runs',
-    text: 'Use hosted models (Groq for answers, Google Gemini for search), or run open models on your own server with Ollama.',
+    text: 'Use hosted models (Groq for answers, Cloudflare Workers AI for search), or run open models on your own server with Ollama.',
   },
 ];
 
@@ -375,7 +375,7 @@ export function LandingPage() {
         <div className="l-container l-strip-inner" data-reveal>
           <span>Built on</span>
           <strong>PostgreSQL + pgvector</strong>
-          <strong>Groq + Gemini</strong>
+          <strong>Groq + Cloudflare AI</strong>
           <strong>Express + TypeScript</strong>
           <strong>React</strong>
         </div>

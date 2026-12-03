@@ -1,38 +1,46 @@
-# Deployment: Render (API + database) and Vercel (frontend)
+# Deployment: Render (API), Neon (database) and Vercel (frontend)
 
 ```
-Browser ──► Vercel (React app) ──HTTPS──► Render (Express API) ──► Render PostgreSQL + pgvector
+Browser ──► Vercel (React app) ──HTTPS──► Render (Express API) ──► Neon PostgreSQL + pgvector
                                                 │
-                                                ├──► Groq API   (chat: llama-3.1-8b-instant)
-                                                └──► Gemini API (embeddings: 768 dimensions)
+                                                ├──► Groq API              (chat: openai/gpt-oss-20b)
+                                                └──► Cloudflare Workers AI (embeddings: bge-base, 768 dimensions)
 ```
 
 Locally nothing changes: the defaults still use Ollama (`CHAT_PROVIDER=ollama`).
 
+Google's free Gemini API is not used in production: it rejects requests from Render's Singapore
+region ("User location is not supported").
+
 ## 0. Before you start
 
 - Push the latest code to GitHub (`git push origin main`).
-- Accounts (all have free tiers, sign up with GitHub/Google):
+- Accounts (all have free tiers, no card needed):
   - Render — https://render.com
   - Vercel — https://vercel.com
+  - Neon — https://neon.tech → new project in **AWS Asia Pacific (Singapore)** → copy the
+    **direct** connection string (turn connection pooling off; no `-pooler` in the host).
   - Groq — https://console.groq.com → **API Keys → Create** (starts with `gsk_`)
-  - Google AI Studio — https://aistudio.google.com/apikey → **Create API key** (starts with `AIza`)
-- Keep the two keys somewhere safe. Paste them **only** into the Render dashboard, never into
-  code, chat, or Git.
+  - Cloudflare — https://dash.cloudflare.com → note the **Account ID** (Workers & Pages page) →
+    **My Profile → API Tokens → Create Token → "Workers AI" template**, with **Account Resources →
+    Include → your account**.
+- Keep the keys somewhere safe. Paste them **only** into the Render dashboard, never into code,
+  chat, or Git.
 
 ## 1. Backend on Render
 
 1. Render dashboard → **New → Blueprint** → choose the `AI_Customer_Support_System` repository.
-   Render reads `render.yaml` and proposes:
-   - `support-desk-api` (web service, `server/` folder)
-   - `support-desk-db` (PostgreSQL 16)
+   Render reads `render.yaml` and proposes `support-desk-api` (web service, `server/` folder).
 2. Fill in the values it asks for:
    | Key | Value |
    |---|---|
+   | `DATABASE_URL` | the Neon connection string |
    | `CHAT_API_KEY` | your Groq key |
-   | `EMBEDDING_API_KEY` | your Gemini key |
+   | `EMBEDDING_API_BASE_URL` | `https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1` |
+   | `EMBEDDING_API_KEY` | your Cloudflare API token |
    | `CORS_ORIGINS` | leave a placeholder like `https://example.com` for now (set in step 3) |
    | `GOOGLE_CLIENT_ID` | leave empty for now |
+   | `WHATSAPP_*` | leave empty unless WhatsApp is set up (section 6) |
 3. Click **Apply**. The first build takes ~3–5 minutes. Migrations run automatically on start
    (they also enable the `vector` extension).
 4. Check `https://<your-api>.onrender.com/api/health` returns `{"success":true,...}`.
@@ -61,18 +69,18 @@ Locally nothing changes: the defaults still use Ollama (`CHAT_PROVIDER=ollama`).
 ## 4. Create your admin account
 
 Render's free plan has no shell, so run the existing script **from your own computer** against the
-Render database:
+Neon database:
 
-1. Render → `support-desk-db` → **Connect** → copy the **External Database URL**.
+1. Copy the Neon connection string (the same value as `DATABASE_URL` in Render).
 2. In PowerShell, in the `server` folder:
    ```powershell
-   $env:DATABASE_URL = "<paste External Database URL>"
+   $env:DATABASE_URL = "<paste the Neon connection string>"
    npm run create-admin
    ```
    It asks for name, email and a password (typed hidden). Close the terminal afterwards so the
    database URL is not kept in that session.
 3. Sign in on the Vercel site with that account and upload your policy documents in
-   **Knowledge Base** (they are embedded with Gemini).
+   **Knowledge Base** (they are embedded with Cloudflare Workers AI).
 
 ## 5. Google sign-in (optional)
 
@@ -145,7 +153,7 @@ give it the app and the WhatsApp account, and generate a token with the
 - **Rate limits:** chat 10 questions/minute/user, uploads 20/hour/user
   (`CHAT_RATE_LIMIT_PER_MINUTE`, `UPLOAD_RATE_LIMIT_PER_HOUR`). Groq's free tier also has its own
   per-minute limits.
-- **Data:** customer questions and retrieved document passages are sent to Groq and Gemini.
+- **Data:** customer questions and retrieved document passages are sent to Groq and Cloudflare Workers AI.
 - **Embedding model changes** create a different vector space. If you ever change
   `EMBEDDING_API_MODEL`, delete and re-upload documents so old and new vectors are not mixed.
 
@@ -156,5 +164,5 @@ give it the app and the WhatsApp account, and generate a token with the
 | Frontend says "Cannot reach the server" | Check `VITE_API_BASE_URL` (must end in `/api`) and redeploy Vercel; wait for Render to wake |
 | Browser console shows a CORS error | `CORS_ORIGINS` must exactly match the Vercel address, no trailing slash |
 | Render deploy fails at start with `Invalid environment configuration` | The log names the missing variable (usually an API key) |
-| Upload fails with "embedding model is unavailable" | Check `EMBEDDING_API_KEY` |
+| Upload fails with "embedding model is unavailable" | Check `EMBEDDING_API_KEY` and `EMBEDDING_API_BASE_URL`; the Render log line `[retrieval] Query embedding failed:` gives the provider's reason |
 | Chat returns "The AI model is unavailable right now" | Check `CHAT_API_KEY`, or Groq rate limits |

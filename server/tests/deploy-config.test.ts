@@ -53,7 +53,7 @@ describe('AI provider configuration', () => {
 
     const config = await loadConfig();
 
-    expect(config.chatModel).toBe('llama-3.1-8b-instant');
+    expect(config.chatModel).toBe('openai/gpt-oss-20b');
     expect(config.chatApi.baseUrl).toBe('https://api.groq.com/openai/v1');
     expect(config.embeddingModel).toBe('gemini-embedding-001');
     expect(config.embeddingApi.baseUrl).toBe(

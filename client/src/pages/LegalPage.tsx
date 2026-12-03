@@ -7,7 +7,7 @@ import { BackToTop } from '../components/BackToTop';
 import { Copyright, PublicFooterLinks } from '../components/PublicFooter';
 import { SkipLink } from '../components/SkipLink';
 
-const UPDATED = '2 December 2026';
+const UPDATED = '3 December 2026';
 const MINIMUM_AGE = 16;
 
 export type LegalKind = 'privacy' | 'terms' | 'refunds' | 'cookies';
@@ -81,8 +81,8 @@ function PrivacyContent() {
           about them, your order and refund details are sent to it.
         </li>
         <li>
-          <strong>Google Gemini</strong> converts questions and documents into search vectors. Your question text is
-          sent to it.
+          <strong>Cloudflare Workers AI</strong> converts questions and documents into search vectors. Your question
+          text is sent to it.
         </li>
         <li>
           <strong>Meta (WhatsApp)</strong> delivers WhatsApp messages, if you use WhatsApp.

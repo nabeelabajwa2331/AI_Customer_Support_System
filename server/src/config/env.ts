@@ -52,7 +52,7 @@ const envSchema = z
     CHAT_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
     CHAT_API_MODEL: z.preprocess(
       emptyToUndefined,
-      z.string().trim().default('llama-3.1-8b-instant'),
+      z.string().trim().default('openai/gpt-oss-20b'),
     ),
 
     EMBEDDING_API_BASE_URL: z.preprocess(
