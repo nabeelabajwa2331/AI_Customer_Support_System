@@ -58,6 +58,35 @@ export function extractMessages(payload: unknown): IncomingMessage[] {
   );
 }
 
+/** Delivery failures Meta reports later, e.g. a reply that could not reach the customer. */
+export function extractFailedStatuses(payload: unknown): string[] {
+  const entries = (payload as { entry?: unknown[] })?.entry;
+  if (!Array.isArray(entries)) return [];
+
+  return entries.flatMap((entry) =>
+    ((entry as { changes?: unknown[] })?.changes ?? []).flatMap((change) => {
+      const statuses = (change as { value?: { statuses?: unknown[] } })?.value?.statuses;
+      if (!Array.isArray(statuses)) return [];
+      return statuses.flatMap((raw) => {
+        const status = raw as {
+          status?: unknown;
+          recipient_id?: unknown;
+          errors?: Array<{ code?: unknown; title?: unknown; error_data?: { details?: unknown } }>;
+        };
+        if (status.status !== 'failed') return [];
+        const to = typeof status.recipient_id === 'string' ? status.recipient_id.slice(-4) : '????';
+        const errors = (status.errors ?? [])
+          .map(
+            (e) =>
+              `${String(e.title ?? 'error')} (code ${String(e.code ?? '?')})${typeof e.error_data?.details === 'string' ? `: ${e.error_data.details}` : ''}`,
+          )
+          .join('; ');
+        return [`reply to ...${to} failed: ${errors || 'no details'}`];
+      });
+    }),
+  );
+}
+
 const notFound = { success: false, code: 'NOT_FOUND', message: 'Not found' };
 
 // Meta calls this once when the webhook is added in the dashboard.
@@ -98,6 +127,8 @@ whatsappRouter.post('/webhook', (req, res) => {
   for (const message of messages) {
     console.log(`[whatsapp] Received a ${message.type} message from ...${message.from.slice(-4)}.`);
   }
+  for (const failure of extractFailedStatuses(req.body))
+    console.warn(`[whatsapp] Meta reports: ${failure}`);
   for (const message of messages) void handleWhatsAppMessage(message);
 });
 

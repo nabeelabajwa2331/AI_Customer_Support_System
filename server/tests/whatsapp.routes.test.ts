@@ -39,7 +39,7 @@ vi.mock('../src/channels/whatsapp/whatsapp.bot.js', () => ({
 
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
-import { extractMessages } from '../src/routes/whatsapp.routes.js';
+import { extractFailedStatuses, extractMessages } from '../src/routes/whatsapp.routes.js';
 import { resetDatabase } from './helpers/db.js';
 
 const app = createApp();
@@ -88,15 +88,13 @@ function post(body: string, signature?: string) {
 
 async function customerToken() {
   const email = 'ayesha@example.com';
-  await request(app)
-    .post('/api/auth/register')
-    .send({
-      name: 'Ayesha',
-      email,
-      password: 'CorrectHorse123',
-      acceptTerms: true,
-      ageConfirmed: true,
-    });
+  await request(app).post('/api/auth/register').send({
+    name: 'Ayesha',
+    email,
+    password: 'CorrectHorse123',
+    acceptTerms: true,
+    ageConfirmed: true,
+  });
   const login = await request(app)
     .post('/api/auth/login')
     .send({ email, password: 'CorrectHorse123' });
@@ -168,6 +166,37 @@ describe('POST /api/whatsapp/webhook', () => {
   it('does not exist when WhatsApp is not configured', async () => {
     state.enabled = false;
     expect((await post(body, sign(body))).status).toBe(404);
+  });
+});
+
+describe('extractFailedStatuses', () => {
+  it('reports failed deliveries with the error code, masking the number', () => {
+    const payload = {
+      entry: [
+        {
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                statuses: [
+                  { id: 'a', status: 'delivered', recipient_id: '923001234567' },
+                  {
+                    id: 'b',
+                    status: 'failed',
+                    recipient_id: '923001234567',
+                    errors: [{ code: 131030, title: 'Recipient not in allowed list' }],
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    expect(extractFailedStatuses(payload)).toEqual([
+      'reply to ...4567 failed: Recipient not in allowed list (code 131030)',
+    ]);
+    expect(extractFailedStatuses(null)).toEqual([]);
   });
 });
 

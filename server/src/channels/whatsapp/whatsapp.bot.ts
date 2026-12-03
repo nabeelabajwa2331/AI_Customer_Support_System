@@ -223,6 +223,7 @@ async function processMessage(message: IncomingMessage): Promise<void> {
     reply = TEXT.failed;
   }
   await sendText(from, reply);
+  console.log(`[whatsapp] Replied to ...${from.slice(-4)}.`);
 }
 
 /** Never rejects. Messages from one number are handled in arrival order. */
