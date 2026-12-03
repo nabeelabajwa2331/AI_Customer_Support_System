@@ -113,7 +113,6 @@ const envSchema = z
     CHAT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
     UPLOAD_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(10_000).default(20),
 
-    // Unset disables Google sign-in.
     GOOGLE_CLIENT_ID: z.preprocess(
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z
@@ -136,7 +135,6 @@ const envSchema = z
         .regex(/^\d{5,25}$/, 'WHATSAPP_PHONE_NUMBER_ID must be digits')
         .optional(),
     ),
-    // Signs every webhook request (X-Hub-Signature-256).
     WHATSAPP_APP_SECRET: z.preprocess(emptyToUndefined, z.string().trim().min(16).optional()),
     // Chosen by you and entered in the Meta dashboard when adding the webhook.
     WHATSAPP_VERIFY_TOKEN: z.preprocess(emptyToUndefined, z.string().trim().min(16).optional()),

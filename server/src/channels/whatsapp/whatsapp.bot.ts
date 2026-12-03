@@ -14,7 +14,6 @@ import { markRead, sendText } from './whatsapp.client.js';
 
 export interface IncomingMessage {
   id: string;
-  /** Sender's number, digits only, as delivered by WhatsApp. */
   from: string;
   type: string;
   text?: string;
@@ -122,7 +121,6 @@ export function parseCommand(text: string): Command | null {
 
   const word = message.toLowerCase().replace(/[.!]+$/, '');
   if (['help', 'hi', 'hello', 'start', 'menu'].includes(word)) return { kind: 'help' };
-  // STOP is the usual opt-out word for business messages.
   if (['unlink', 'stop', 'unsubscribe'].includes(word)) return { kind: 'unlink' };
   if (word === 'new') return { kind: 'new' };
   return null;

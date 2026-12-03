@@ -70,7 +70,6 @@ export function splitMessage(text: string, limit = MAX_MESSAGE_LENGTH): string[]
   return parts;
 }
 
-/** `to` is the customer's number, digits only. */
 export async function sendText(to: string, text: string): Promise<void> {
   const { phoneNumberId } = whatsappConfig();
   for (const part of splitMessage(text)) {
@@ -86,7 +85,6 @@ export async function sendText(to: string, text: string): Promise<void> {
   }
 }
 
-/** Shows the blue ticks. Best effort. */
 export async function markRead(messageId: string): Promise<void> {
   const { phoneNumberId } = whatsappConfig();
   await callGraph(`${phoneNumberId}/messages`, {

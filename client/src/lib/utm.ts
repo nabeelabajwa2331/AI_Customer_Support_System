@@ -1,6 +1,4 @@
-// Campaign attribution. utm_* parameters are held for this tab only until the
-// visitor allows optional cookies; then the first campaign is kept for 30 days
-// and sent once with sign-up. Declining discards them.
+// Held for this tab until the visitor allows optional cookies; declining discards them.
 import { getConsent, onConsentChange } from './consent';
 
 export interface Utm {
@@ -28,9 +26,7 @@ function write(storage: Storage, key: string, value: string | null): void {
   try {
     if (value === null) storage.removeItem(key);
     else storage.setItem(key, value);
-  } catch {
-    // Storage unavailable: attribution is simply lost.
-  }
+  } catch {}
 }
 
 export function parseUtm(search: string): Utm | null {
@@ -49,9 +45,7 @@ function keep(utm: Utm): void {
   if (existing) {
     try {
       if (Date.now() < (JSON.parse(existing) as { expires: number }).expires) return;
-    } catch {
-      // Corrupt value: replace it.
-    }
+    } catch {}
   }
   write(localStorage, STORED_KEY, JSON.stringify({ utm, expires: Date.now() + TTL_MS }));
 }
@@ -68,7 +62,6 @@ function applyConsent(): void {
   }
 }
 
-/** Call once on start-up. */
 export function captureUtm(search: string = window.location.search): () => void {
   const utm = parseUtm(search);
   if (utm && getConsent() !== 'essential') {
@@ -78,7 +71,6 @@ export function captureUtm(search: string = window.location.search): () => void 
   return onConsentChange(applyConsent);
 }
 
-/** The stored campaign, only with consent. */
 export function utmForSignup(): Utm | undefined {
   if (getConsent() !== 'all') return undefined;
   const stored = read(localStorage, STORED_KEY);

@@ -9,7 +9,6 @@ import { prisma } from '../lib/prisma.js';
 import { generateOpaqueToken, hashToken } from '../lib/tokens.js';
 import type { LoginInput, RegisterInput } from '../schemas/auth.schemas.js';
 
-/** User shape safe to return to clients (never includes `passwordHash`). */
 export interface PublicUser {
   id: string;
   name: string;
@@ -49,8 +48,6 @@ function getDummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
-// Issues a fresh access + refresh token; when rotating, revokes the old row in
-// the same transaction.
 async function issueTokens(user: User, rotateFromTokenId?: string): Promise<AuthTokens> {
   const accessToken = await signAccessToken({ sub: user.id, email: user.email, role: user.role });
   const refreshToken = generateOpaqueToken();
@@ -132,8 +129,7 @@ export async function deleteOwnAccount(userId: string, confirmEmail: string): Pr
           'You are the only administrator. Make someone else an administrator first.',
         );
       }
-      // Sessions, orders, conversations and tickets cascade; question history
-      // and uploaded documents stay without the author.
+      // Question history and uploaded documents stay, without the author.
       await tx.user.delete({ where: { id: userId } });
     },
     { isolationLevel: 'Serializable' },
@@ -181,7 +177,6 @@ export async function refresh(rawToken: string): Promise<AuthTokens> {
 }
 
 export async function logout(rawToken: string): Promise<void> {
-  // Idempotent: revoking an unknown/already-revoked token is a no-op.
   await prisma.refreshToken.updateMany({
     where: { tokenHash: hashToken(rawToken), revokedAt: null },
     data: { revokedAt: new Date() },

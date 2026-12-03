@@ -22,7 +22,6 @@ function FaqItem({ q, a, reveal }: FaqEntry & { reveal: boolean }) {
   );
 }
 
-/** Searchable FAQ. `reveal` opts into the landing page's scroll animation. */
 export function FaqList({ reveal = false }: { reveal?: boolean }) {
   const [query, setQuery] = useState('');
   const items = useMemo(() => {

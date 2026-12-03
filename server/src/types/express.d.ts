@@ -1,6 +1,5 @@
 import type { Role } from '@prisma/client';
 
-// Authenticated user attached by the `authenticate` middleware.
 declare global {
   namespace Express {
     interface Request {

@@ -2,9 +2,7 @@ export const EMBEDDING_DIMENSIONS = 768;
 
 export function assertEmbeddingDimensions(embedding: unknown): void {
   if (!Array.isArray(embedding) || embedding.length !== EMBEDDING_DIMENSIONS) {
-    throw new Error(
-      `Embedding must contain exactly ${EMBEDDING_DIMENSIONS} dimensions.`,
-    );
+    throw new Error(`Embedding must contain exactly ${EMBEDDING_DIMENSIONS} dimensions.`);
   }
 
   for (let index = 0; index < embedding.length; index += 1) {

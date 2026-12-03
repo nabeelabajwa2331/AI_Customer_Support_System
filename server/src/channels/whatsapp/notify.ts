@@ -1,6 +1,5 @@
-// Best effort: a WhatsApp failure never affects the staff action. WhatsApp
-// only allows free-form messages within 24 hours of the customer's last
-// message, so later notices fail and are logged.
+// Best effort. WhatsApp only allows replies within 24 hours of the customer's
+// last message, so later notices fail and are logged.
 import { prisma } from '../../lib/prisma.js';
 import { sendText } from './whatsapp.client.js';
 import { whatsappEnabled } from './whatsapp.config.js';

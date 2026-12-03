@@ -79,6 +79,7 @@ describe('retrieveKnowledge', () => {
   });
 
   it('wraps embedding provider failures without querying PostgreSQL', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     generateEmbeddingMock.mockRejectedValue(new Error('Ollama is offline'));
 
     await expect(retrieveKnowledge('refund policy')).rejects.toMatchObject({
@@ -88,6 +89,10 @@ describe('retrieveKnowledge', () => {
     });
 
     expect(queryRawMock).not.toHaveBeenCalled();
+    // The provider's reason is logged so a deployment problem can be diagnosed.
+    expect(consoleError).toHaveBeenCalledWith(
+      '[retrieval] Query embedding failed: Ollama is offline',
+    );
   });
 
   it('rejects a malformed embedding before querying PostgreSQL', async () => {

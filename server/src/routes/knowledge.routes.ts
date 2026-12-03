@@ -10,8 +10,8 @@ import {
   deleteKnowledgeDocument,
   getKnowledgeDocument,
   listKnowledgeDocuments,
-  versionOf,
 } from '../knowledge/documents.service.js';
+import { versionOf } from '../knowledge/version.js';
 import { ingestDocument } from '../knowledge/ingestion.js';
 import {
   replaceKnowledgeDocument,

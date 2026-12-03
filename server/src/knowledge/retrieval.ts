@@ -72,7 +72,10 @@ export async function retrieveKnowledge(
 
   try {
     embedding = await generateEmbedding(normalizedQuery);
-  } catch {
+  } catch (error) {
+    console.error(
+      `[retrieval] Query embedding failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
     throw new AppError(502, 'EMBEDDING_FAILED', 'Could not generate a query embedding.');
   }
 

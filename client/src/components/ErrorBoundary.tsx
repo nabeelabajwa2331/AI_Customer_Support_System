@@ -6,7 +6,6 @@ interface State {
   failed: boolean;
 }
 
-// A rendering error shows a recovery page instead of a blank screen.
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   state: State = { failed: false };
 

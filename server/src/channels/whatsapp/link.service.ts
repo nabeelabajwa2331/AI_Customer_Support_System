@@ -1,6 +1,4 @@
 // Link codes are single-use, short-lived and stored only as SHA-256 hashes.
-// A code proves both sides: the signed-in account created it, and the number
-// that sent it is the one WhatsApp delivered it from.
 import { createHash, randomInt } from 'node:crypto';
 
 import { prisma } from '../../lib/prisma.js';
@@ -86,7 +84,6 @@ export async function unlinkWhatsApp(
   return count > 0;
 }
 
-/** The linked number with all but the last 4 digits hidden, or null. */
 export async function linkedNumberHint(userId: string): Promise<string | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },

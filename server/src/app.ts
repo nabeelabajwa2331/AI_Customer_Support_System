@@ -12,13 +12,10 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
-  // Behind Render's proxy, use X-Forwarded-For so rate limits see real IPs.
   if (config.trustProxy > 0) app.set('trust proxy', config.trustProxy);
   // Before everything else so preflight requests are answered directly.
   app.use(cors(config.corsOrigins));
-  // Standard security headers (nosniff, frame denial, HSTS, CSP for any HTML).
   app.use(helmet());
-  // Cap the request body size to limit abuse.
   app.use(
     express.json({
       limit: '100kb',

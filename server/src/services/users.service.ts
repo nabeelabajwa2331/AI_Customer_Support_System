@@ -3,7 +3,6 @@ import type { Prisma, Role } from '@prisma/client';
 import { AppError, forbidden } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
 
-/** User row as shown to administrators (never includes `passwordHash`). */
 export interface AdminUserSummary {
   id: string;
   name: string;

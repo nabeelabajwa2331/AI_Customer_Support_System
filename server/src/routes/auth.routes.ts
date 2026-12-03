@@ -17,7 +17,6 @@ import * as authService from '../services/auth.service.js';
 
 export const authRouter = Router();
 
-// Throttles auth endpoints; disabled in tests so they stay deterministic.
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -66,7 +65,6 @@ authRouter.get('/me', authenticate, async (req, res) => {
   res.status(200).json({ success: true, user });
 });
 
-// Only the display name is editable; email and role are never changed here.
 authRouter.patch('/me', authenticate, validateBody(updateProfileSchema), async (req, res) => {
   const user = await authService.updateProfile(req.user!.id, req.body.name);
   res.status(200).json({ success: true, user });

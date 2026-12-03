@@ -28,7 +28,6 @@ function validSignature(rawBody: Buffer | undefined, header: string | undefined)
   return safeEqual(header, expected);
 }
 
-/** Text and other messages from a Cloud API webhook payload; statuses are ignored. */
 export function extractMessages(payload: unknown): IncomingMessage[] {
   const entries = (payload as { entry?: unknown[] })?.entry;
   if (!Array.isArray(entries)) return [];
@@ -58,7 +57,6 @@ export function extractMessages(payload: unknown): IncomingMessage[] {
   );
 }
 
-/** Delivery failures Meta reports later, e.g. a reply that could not reach the customer. */
 export function extractFailedStatuses(payload: unknown): string[] {
   const entries = (payload as { entry?: unknown[] })?.entry;
   if (!Array.isArray(entries)) return [];

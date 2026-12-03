@@ -1,5 +1,4 @@
-// Cookie consent. Essential storage (sign-in session, theme, chat in this tab)
-// is always used; "optional" covers remembering campaign (utm_*) parameters.
+// "Optional" covers only remembering campaign (utm_*) parameters.
 export type ConsentChoice = 'all' | 'essential';
 
 const KEY = 'support.consent';
@@ -18,9 +17,7 @@ export function getConsent(): ConsentChoice | null {
 export function setConsent(choice: ConsentChoice): void {
   try {
     localStorage.setItem(KEY, choice);
-  } catch {
-    // Storage unavailable: the banner shows again next visit.
-  }
+  } catch {}
   window.dispatchEvent(new CustomEvent<ConsentChoice>(CHANGE_EVENT, { detail: choice }));
 }
 

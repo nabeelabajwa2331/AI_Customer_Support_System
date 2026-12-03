@@ -27,7 +27,6 @@ import { TicketsPage } from './pages/TicketsPage';
 import { UsersPage } from './pages/UsersPage';
 import { ThemeProvider } from './theme/ThemeContext';
 
-/** "/app" goes to the right workspace for the signed-in role. */
 function HomeRedirect() {
   const { user } = useAuth();
   return <Navigate to={user ? homePathFor(user.role) : '/login'} replace />;
@@ -70,7 +69,6 @@ export function AppRoutes() {
         <Route path="app" element={<HomeRedirect />} />
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="settings" element={<SettingsPage />} />
-        {/* Customers see their own requests; staff see the queue. The API enforces which. */}
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="tickets/:id" element={<TicketDetailPage />} />
         <Route

@@ -16,7 +16,6 @@ export function BackToTop() {
   function toTop() {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-    // Keyboard and screen-reader users land at the start of the page too.
     document.getElementById('main')?.focus({ preventScroll: true });
   }
 

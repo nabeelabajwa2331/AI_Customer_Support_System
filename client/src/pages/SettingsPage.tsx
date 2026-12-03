@@ -46,7 +46,6 @@ function ProfileTab() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Re-read from the server so the page reflects the stored profile.
   useEffect(() => {
     api
       .me()
@@ -379,7 +378,6 @@ function WhatsAppTab() {
     void refresh();
   }, []);
 
-  // While a code is shown, check every few seconds whether it was used.
   useEffect(() => {
     if (!code || status?.linked) return;
     const timer = window.setInterval(() => {

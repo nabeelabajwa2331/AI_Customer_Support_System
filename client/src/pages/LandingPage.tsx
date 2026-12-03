@@ -319,7 +319,6 @@ export function LandingPage() {
       </header>
 
       <main id="main" tabIndex={-1}>
-      {/* Hero */}
       <section className="l-hero">
         <div className="l-hero-bg" aria-hidden="true">
           <span className="orb o1" />
@@ -372,7 +371,6 @@ export function LandingPage() {
         </a>
       </section>
 
-      {/* Tech strip */}
       <section className="l-strip" aria-label="Built with">
         <div className="l-container l-strip-inner" data-reveal>
           <span>Built on</span>
@@ -383,7 +381,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Features */}
       <section id="features" className="l-section">
         <div className="l-container">
           <div className="l-heading" data-reveal>
@@ -404,7 +401,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* How it works */}
       <section id="how" className="l-section l-section-alt">
         <div className="l-container l-how">
           <div className="l-heading" data-reveal>
@@ -432,7 +428,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Measured */}
       <section className="l-section">
         <div className="l-container">
           <div className="l-heading" data-reveal>
@@ -454,7 +449,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Security */}
       <section id="security" className="l-section l-dark">
         <div className="l-container l-security">
           <div className="l-heading" data-reveal>
@@ -475,7 +469,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* FAQ */}
       <section id="faq" className="l-section">
         <div className="l-container l-faq">
           <div className="l-heading" data-reveal>
@@ -486,7 +479,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* CTA */}
       <section className="l-section l-section-tight">
         <div className="l-container">
           <div className="l-final" data-reveal>

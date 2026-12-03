@@ -2,6 +2,7 @@ import type { DocumentStatus } from '@prisma/client';
 
 import { AppError } from '../lib/errors.js';
 import { prisma } from '../lib/prisma.js';
+import { versionOf } from './version.js';
 
 /** Never includes text, chunks or embeddings. */
 export interface KnowledgeDocumentSummary {
@@ -51,14 +52,6 @@ function characterCountOf(metadata: unknown): number | null {
   }
 
   return null;
-}
-
-export function versionOf(metadata: unknown): number {
-  if (typeof metadata === 'object' && metadata !== null && 'version' in metadata) {
-    const value = (metadata as { version: unknown }).version;
-    if (typeof value === 'number' && Number.isInteger(value) && value > 0) return value;
-  }
-  return 1;
 }
 
 function toSummary(row: SummaryRow): KnowledgeDocumentSummary {

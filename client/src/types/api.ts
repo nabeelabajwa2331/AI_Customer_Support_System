@@ -63,7 +63,6 @@ export type ChatEscalation =
 export interface ChatAnswer {
   answer: string;
   sources: ChatSource[];
-  /** Absent from older servers. */
   findings?: InvestigationFinding[];
   conversationId?: string;
   chatLogId?: string | null;
@@ -184,7 +183,6 @@ export interface WhatsAppLinkStatus {
 
 export interface WhatsAppLinkCode {
   code: string;
-  /** The exact text to send, e.g. "LINK ABCD2345". */
   message: string;
   expiresAt: string;
   businessNumber: string | null;

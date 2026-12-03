@@ -8,9 +8,7 @@ interface ConfirmDialogProps {
   children: ReactNode;
   confirmLabel: string;
   busy?: boolean;
-  /** Disables the confirm button, e.g. until a confirmation is typed. */
   confirmDisabled?: boolean;
-  /** Destructive actions are red; other confirmations use the primary colour. */
   tone?: 'danger' | 'primary';
   onConfirm: () => void;
   onCancel: () => void;
@@ -30,8 +28,7 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef);
 
-  // Latest values, so re-renders (e.g. typing in a field inside the dialog)
-  // never move focus back to Cancel.
+  // Read through a ref so re-renders never move focus back to Cancel.
   const latest = useRef({ busy, onCancel });
   latest.current = { busy, onCancel };
 

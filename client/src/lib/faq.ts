@@ -1,4 +1,3 @@
-// Shared by the landing page FAQ and site search.
 export interface FaqEntry {
   q: string;
   a: string;

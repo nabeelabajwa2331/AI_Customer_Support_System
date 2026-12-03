@@ -44,7 +44,6 @@ export function UsersPage() {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Search waits for a short pause in typing instead of firing on every key.
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearch(searchInput.trim());

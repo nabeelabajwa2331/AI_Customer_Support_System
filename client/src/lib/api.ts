@@ -188,7 +188,6 @@ export const api = {
     utm?: Utm;
   }) => request<{ user: User }>('/auth/register', { method: 'POST', body: input, auth: false }),
 
-  /** Permanently deletes the signed-in user's account. */
   deleteAccount: async (confirmEmail: string) => {
     await request('/auth/me', { method: 'DELETE', body: { confirmEmail } });
     setSession(null);

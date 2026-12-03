@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-// Trims, validates a basic shape, and lower-cases so uniqueness is case-insensitive.
 const emailSchema = z
   .string()
   .trim()

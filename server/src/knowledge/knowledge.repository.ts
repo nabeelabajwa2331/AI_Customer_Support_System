@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 
-import { versionOf } from './documents.service.js';
+import { versionOf } from './version.js';
 import { assertEmbeddingDimensions } from './embedding.validation.js';
 
 const prisma = new PrismaClient();
