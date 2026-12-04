@@ -50,10 +50,7 @@ const envSchema = z
         .default('https://api.groq.com/openai/v1'),
     ),
     CHAT_API_KEY: z.preprocess(emptyToUndefined, z.string().trim().optional()),
-    CHAT_API_MODEL: z.preprocess(
-      emptyToUndefined,
-      z.string().trim().default('openai/gpt-oss-20b'),
-    ),
+    CHAT_API_MODEL: z.preprocess(emptyToUndefined, z.string().trim().default('openai/gpt-oss-20b')),
 
     EMBEDDING_API_BASE_URL: z.preprocess(
       emptyToUndefined,
@@ -125,36 +122,35 @@ const envSchema = z
         .optional(),
     ),
 
-    // WhatsApp Cloud API (Meta). The channel is enabled only when the first four are set.
-    WHATSAPP_ACCESS_TOKEN: z.preprocess(emptyToUndefined, z.string().trim().min(20).optional()),
-    WHATSAPP_PHONE_NUMBER_ID: z.preprocess(
+    // Unset disables the Telegram channel.
+    TELEGRAM_BOT_TOKEN: z.preprocess(
       emptyToUndefined,
       z
         .string()
         .trim()
-        .regex(/^\d{5,25}$/, 'WHATSAPP_PHONE_NUMBER_ID must be digits')
+        .regex(/^\d+:[A-Za-z0-9_-]{30,}$/, 'TELEGRAM_BOT_TOKEN does not look like a bot token')
         .optional(),
     ),
-    WHATSAPP_APP_SECRET: z.preprocess(emptyToUndefined, z.string().trim().min(16).optional()),
-    // Chosen by you and entered in the Meta dashboard when adding the webhook.
-    WHATSAPP_VERIFY_TOKEN: z.preprocess(emptyToUndefined, z.string().trim().min(16).optional()),
-    // The business number customers message, for one-tap links, e.g. 15551234567.
-    WHATSAPP_BUSINESS_NUMBER: z.preprocess(
+    // Telegram sends it back with every update; only letters, digits, _ and - are allowed.
+    TELEGRAM_WEBHOOK_SECRET: z.preprocess(
       emptyToUndefined,
       z
         .string()
         .trim()
-        .transform((value) => value.replace(/[\s+()-]/g, ''))
-        .pipe(z.string().regex(/^\d{8,15}$/, 'WHATSAPP_BUSINESS_NUMBER must be a phone number'))
+        .regex(
+          /^[A-Za-z0-9_-]{24,256}$/,
+          'TELEGRAM_WEBHOOK_SECRET must be 24-256 letters, digits, "_" or "-"',
+        )
         .optional(),
     ),
-    WHATSAPP_GRAPH_API_VERSION: z.preprocess(
+    TELEGRAM_BOT_USERNAME: z.preprocess(
       emptyToUndefined,
       z
         .string()
         .trim()
-        .regex(/^v\d+\.\d+$/, 'WHATSAPP_GRAPH_API_VERSION looks like v23.0')
-        .default('v23.0'),
+        .transform((value) => value.replace(/^@/, ''))
+        .pipe(z.string().regex(/^[A-Za-z0-9_]{5,32}$/, 'TELEGRAM_BOT_USERNAME is not valid'))
+        .optional(),
     ),
 
     AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters'),
@@ -179,22 +175,12 @@ const envSchema = z
         message: 'EMBEDDING_API_KEY is required when EMBEDDING_PROVIDER=openai-compatible',
       });
     }
-    const whatsapp = {
-      WHATSAPP_ACCESS_TOKEN: env.WHATSAPP_ACCESS_TOKEN,
-      WHATSAPP_PHONE_NUMBER_ID: env.WHATSAPP_PHONE_NUMBER_ID,
-      WHATSAPP_APP_SECRET: env.WHATSAPP_APP_SECRET,
-      WHATSAPP_VERIFY_TOKEN: env.WHATSAPP_VERIFY_TOKEN,
-    };
-    if (Object.values(whatsapp).some(Boolean)) {
-      for (const [key, value] of Object.entries(whatsapp)) {
-        if (!value) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [key],
-            message: `${key} is required when WhatsApp is configured`,
-          });
-        }
-      }
+    if (env.TELEGRAM_BOT_TOKEN && !env.TELEGRAM_WEBHOOK_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TELEGRAM_WEBHOOK_SECRET'],
+        message: 'TELEGRAM_WEBHOOK_SECRET is required when TELEGRAM_BOT_TOKEN is set',
+      });
     }
   });
 
@@ -218,15 +204,11 @@ export interface HostedApiConfig {
   readonly timeoutMs: number;
 }
 
-export interface WhatsAppConfig {
+export interface TelegramConfig {
   /** Never log it. */
-  readonly accessToken: string | null;
-  readonly phoneNumberId: string | null;
-  /** Never log it. */
-  readonly appSecret: string | null;
-  readonly verifyToken: string | null;
-  readonly businessNumber: string | null;
-  readonly graphApiVersion: string;
+  readonly botToken: string | null;
+  readonly webhookSecret: string | null;
+  readonly botUsername: string | null;
 }
 
 export interface AppConfig {
@@ -252,7 +234,7 @@ export interface AppConfig {
   readonly chatRateLimitPerMinute: number;
   readonly uploadRateLimitPerHour: number;
   readonly googleClientId: string | null;
-  readonly whatsapp: WhatsAppConfig;
+  readonly telegram: TelegramConfig;
   readonly authSecret: string;
   readonly jwtExpiresIn: string;
   readonly refreshTokenTtlDays: number;
@@ -293,13 +275,10 @@ export const config: AppConfig = Object.freeze({
   chatRateLimitPerMinute: env.CHAT_RATE_LIMIT_PER_MINUTE,
   uploadRateLimitPerHour: env.UPLOAD_RATE_LIMIT_PER_HOUR,
   googleClientId: env.GOOGLE_CLIENT_ID ?? null,
-  whatsapp: Object.freeze({
-    accessToken: env.WHATSAPP_ACCESS_TOKEN ?? null,
-    phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID ?? null,
-    appSecret: env.WHATSAPP_APP_SECRET ?? null,
-    verifyToken: env.WHATSAPP_VERIFY_TOKEN ?? null,
-    businessNumber: env.WHATSAPP_BUSINESS_NUMBER ?? null,
-    graphApiVersion: env.WHATSAPP_GRAPH_API_VERSION,
+  telegram: Object.freeze({
+    botToken: env.TELEGRAM_BOT_TOKEN ?? null,
+    webhookSecret: env.TELEGRAM_WEBHOOK_SECRET ?? null,
+    botUsername: env.TELEGRAM_BOT_USERNAME ?? null,
   }),
   authSecret: env.AUTH_SECRET,
   jwtExpiresIn: env.JWT_EXPIRES_IN,

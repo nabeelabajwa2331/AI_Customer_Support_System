@@ -1,7 +1,6 @@
-import express, { type Express, type Request } from 'express';
+import express, { type Express } from 'express';
 import helmet from 'helmet';
 
-import { WHATSAPP_WEBHOOK_PATH } from './channels/whatsapp/whatsapp.config.js';
 import { config } from './config/env.js';
 import { cors } from './middleware/cors.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -16,17 +15,7 @@ export function createApp(): Express {
   // Before everything else so preflight requests are answered directly.
   app.use(cors(config.corsOrigins));
   app.use(helmet());
-  app.use(
-    express.json({
-      limit: '100kb',
-      // The WhatsApp webhook signature is computed over the exact bytes received.
-      verify: (req, _res, buf) => {
-        if ((req as Request).originalUrl?.startsWith(WHATSAPP_WEBHOOK_PATH)) {
-          (req as Request).rawBody = buf;
-        }
-      },
-    }),
-  );
+  app.use(express.json({ limit: '100kb' }));
 
   app.use('/api', apiRouter);
 

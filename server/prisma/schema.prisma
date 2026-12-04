@@ -29,8 +29,8 @@ model User {
   // Only ever a bcrypt hash.
   passwordHash String   @map("password_hash") @db.VarChar(255)
   role         Role     @default(CUSTOMER)
-  // WhatsApp number (digits only, e.g. 923001234567) linked via WhatsAppLinkCode.
-  whatsappNumber String?  @unique @map("whatsapp_number") @db.VarChar(20)
+  // Private Telegram chat linked via TelegramLinkCode.
+  telegramChatId String?  @unique @map("telegram_chat_id") @db.VarChar(32)
   // When the user accepted the Terms and confirmed the minimum age.
   termsAcceptedAt DateTime? @map("terms_accepted_at")
   // Campaign (utm_*) parameters at sign-up, stored only with the visitor's consent.
@@ -48,7 +48,7 @@ model User {
   assignedTickets    Ticket[]            @relation("TicketAssignee")
   ticketMessages     TicketMessage[]
   serviceIncidents   ServiceIncident[]
-  whatsAppLinkCodes  WhatsAppLinkCode[]
+  telegramLinkCodes  TelegramLinkCode[]
 
   @@index([role])
   @@map("users")
@@ -220,7 +220,7 @@ model ChatLog {
 // Where a conversation takes place. Every channel uses the same support logic.
 enum ConversationChannel {
   WEB
-  WHATSAPP
+  TELEGRAM
 }
 
 // One assistant chat session ("New chat" starts another). Owned by one user;
@@ -241,9 +241,9 @@ model Conversation {
   @@map("conversations")
 }
 
-// One-time code a signed-in user sends from WhatsApp to link their number.
+// One-time code a signed-in user sends to the Telegram bot to link their chat.
 // Only the SHA-256 hash is stored; codes expire after a few minutes.
-model WhatsAppLinkCode {
+model TelegramLinkCode {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   codeHash  String   @unique @map("code_hash") @db.Char(64)
@@ -253,7 +253,7 @@ model WhatsAppLinkCode {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-  @@map("whatsapp_link_codes")
+  @@map("telegram_link_codes")
 }
 
 // ---------------------------------------------------------------------------

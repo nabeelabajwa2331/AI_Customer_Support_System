@@ -23,7 +23,7 @@
     "prisma:studio": "prisma studio",
     "create-admin": "tsx src/scripts/create-admin.ts",
     "seed-demo-orders": "tsx src/scripts/seed-demo-orders.ts",
-    "whatsapp": "tsx src/scripts/whatsapp.ts"
+    "telegram": "tsx src/scripts/telegram.ts"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

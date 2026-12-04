@@ -12,6 +12,8 @@ import type {
   SearchResult,
   ServiceIncident,
   StaffMember,
+  TelegramLinkCode,
+  TelegramLinkStatus,
   TicketDetail,
   TicketList,
   TicketMessage,
@@ -20,8 +22,6 @@ import type {
   UploadedDocument,
   User,
   UserList,
-  WhatsAppLinkCode,
-  WhatsAppLinkStatus,
 } from '../types/api';
 import type { Utm } from './utm';
 
@@ -281,12 +281,12 @@ export const api = {
     ).then((b) => b.document);
   },
 
-  whatsappStatus: () => request<WhatsAppLinkStatus>('/whatsapp/link'),
+  telegramStatus: () => request<TelegramLinkStatus>('/telegram/link'),
 
-  createWhatsAppLinkCode: () =>
-    request<WhatsAppLinkCode>('/whatsapp/link-code', { method: 'POST' }),
+  createTelegramLinkCode: () =>
+    request<TelegramLinkCode>('/telegram/link-code', { method: 'POST' }),
 
-  unlinkWhatsApp: () => request('/whatsapp/link', { method: 'DELETE' }),
+  unlinkTelegram: () => request('/telegram/link', { method: 'DELETE' }),
 
   listIncidents: (includeResolved = false) =>
     request<{ incidents: ServiceIncident[] }>(

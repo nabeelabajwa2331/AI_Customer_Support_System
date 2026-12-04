@@ -9,10 +9,18 @@ const KEYS = [
   'AUTH_SECRET',
   'CHAT_PROVIDER',
   'CHAT_API_KEY',
+  'CHAT_API_BASE_URL',
+  'CHAT_API_MODEL',
   'EMBEDDING_PROVIDER',
   'EMBEDDING_API_KEY',
+  'EMBEDDING_API_BASE_URL',
+  'EMBEDDING_API_MODEL',
+  'EMBEDDING_API_SEND_DIMENSIONS',
   'CORS_ORIGINS',
   'TRUST_PROXY',
+  'TELEGRAM_BOT_TOKEN',
+  'TELEGRAM_WEBHOOK_SECRET',
+  'TELEGRAM_BOT_USERNAME',
 ] as const;
 const original = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
 

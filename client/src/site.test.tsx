@@ -178,8 +178,8 @@ describe('public pages', () => {
   it('filters the FAQ by search words', async () => {
     mockBackend(null);
     renderAt('/contact');
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search the FAQ' }), 'whatsapp');
-    expect(screen.getByRole('button', { name: /use it on WhatsApp/ })).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search the FAQ' }), 'telegram');
+    expect(screen.getByRole('button', { name: /use it on Telegram/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /file types/ })).not.toBeInTheDocument();
   });
 

@@ -31,9 +31,9 @@ export async function loadConversationHistory(
   return logs.reverse();
 }
 
-export const WHATSAPP_CONVERSATION_IDLE_MS = 24 * 60 * 60 * 1000;
+export const TELEGRAM_CONVERSATION_IDLE_MS = 24 * 60 * 60 * 1000;
 
-export async function currentWhatsAppConversation(
+export async function currentTelegramConversation(
   userId: string,
   { fresh = false, now = new Date() }: { fresh?: boolean; now?: Date } = {},
 ): Promise<string> {
@@ -41,8 +41,8 @@ export async function currentWhatsAppConversation(
     const recent = await prisma.conversation.findFirst({
       where: {
         userId,
-        channel: 'WHATSAPP',
-        updatedAt: { gte: new Date(now.getTime() - WHATSAPP_CONVERSATION_IDLE_MS) },
+        channel: 'TELEGRAM',
+        updatedAt: { gte: new Date(now.getTime() - TELEGRAM_CONVERSATION_IDLE_MS) },
       },
       orderBy: { updatedAt: 'desc' },
       select: { id: true },
@@ -54,7 +54,7 @@ export async function currentWhatsAppConversation(
   }
 
   const created = await prisma.conversation.create({
-    data: { userId, channel: 'WHATSAPP' },
+    data: { userId, channel: 'TELEGRAM' },
     select: { id: true },
   });
   return created.id;

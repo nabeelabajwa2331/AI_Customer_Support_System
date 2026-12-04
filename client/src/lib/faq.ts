@@ -17,8 +17,8 @@ export const FAQ: FaqEntry[] = [
     a: 'It can read the signed-in customer’s own orders and refunds — status, dates, tracking and refund decisions — and check them against your policies. It can never see another customer’s records, and it cannot change anything: it does not issue refunds or cancel orders.',
   },
   {
-    q: 'Can customers use it on WhatsApp?',
-    a: 'Yes, once the site is connected to WhatsApp. Customers link their number from Settings → WhatsApp and then get the same answers and hand-over there. Unlinked numbers only get general policy answers. Reply STOP at any time to disconnect.',
+    q: 'Can customers use it on Telegram?',
+    a: 'Yes, once the site is connected to a Telegram bot. Customers link their account from Settings → Telegram and then get the same answers and hand-over there. Unlinked chats only get general policy answers. Send /stop at any time to disconnect.',
   },
   {
     q: 'How do I contact a person?',

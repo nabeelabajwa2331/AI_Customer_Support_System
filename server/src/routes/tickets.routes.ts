@@ -16,7 +16,7 @@ import {
   type TicketMessageInput,
   type UpdateTicketBody,
 } from '../schemas/tickets.schemas.js';
-import { notifyResolved, notifyStaffReply } from '../channels/whatsapp/notify.js';
+import { notifyResolved, notifyStaffReply } from '../channels/telegram/notify.js';
 import { ownsConversation } from '../services/conversation.service.js';
 import {
   addTicketMessage,

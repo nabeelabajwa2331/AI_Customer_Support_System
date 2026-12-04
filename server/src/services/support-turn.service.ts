@@ -1,4 +1,4 @@
-// Shared by every channel (web chat, WhatsApp).
+// Shared by every channel (web chat, Telegram).
 import type { EscalationReason, TicketStatus } from '@prisma/client';
 
 import { escalationReply } from '../ai/answer-phrases.js';

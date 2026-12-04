@@ -6,7 +6,7 @@ Last reviewed: 2 December 2026. Each item says what the site does and where.
 
 | Item | Status |
 |---|---|
-| Privacy Policy | `/privacy`. Covers WhatsApp, campaign source, children, self-service deletion. |
+| Privacy Policy | `/privacy`. Covers Telegram, campaign source, children, self-service deletion. |
 | Terms of Service | `/terms`. States the service is free, minimum age 16, open-source licences. |
 | Refund Policy | `/refunds`. The service takes no payments; store refunds are handled by people. |
 | Cookie Policy | `/cookies`. Lists every storage key, its purpose and how long it is kept. |
@@ -21,9 +21,9 @@ Last reviewed: 2 December 2026. Each item says what the site does and where.
 | UTM tracking | `client/src/lib/utm.ts`. Parameters are held for the tab only, kept for 30 days after "Allow optional", sent once with sign-up, deleted on "Essential only". Stored as `users.signup_source`; admins see it in Users. Unknown keys are rejected by the API. |
 | Form consent | Registration has two unticked, required boxes (Terms and Privacy; age). The API refuses registration without both (`acceptTerms`, `ageConfirmed`) and records `users.terms_accepted_at`. Google sign-up is shown only after both boxes are ticked; the sign-in page states that continuing with Google accepts the Terms. |
 | Age consent for children | Minimum age 16 (the highest age of digital consent in the GDPR), stated in the Terms and Privacy Policy and confirmed at sign-up. No data is knowingly collected from younger users. |
-| No unnecessary data | Sign-up asks only for name, email and password. No phone number (unless the user links WhatsApp), address, birth date, location or IP history is stored. Linked WhatsApp numbers are masked in Settings. |
-| Data deletion requests | Self-service: Settings → Security → Delete account (type your email to confirm). Removes the account, sessions, WhatsApp link, orders, conversations and tickets; question history stays without the name. API: `DELETE /api/auth/me`. The last administrator cannot delete themselves. |
-| Unsubscribe in emails | The app sends no emails. WhatsApp messages from the team end with "Reply STOP to stop messages from us"; STOP, UNSUBSCRIBE and UNLINK disconnect the number. |
+| No unnecessary data | Sign-up asks only for name, email and password. No phone number, address, birth date, location or IP history is stored. A linked Telegram chat stores only its chat ID. |
+| Data deletion requests | Self-service: Settings → Security → Delete account (type your email to confirm). Removes the account, sessions, Telegram link, orders, conversations and tickets; question history stays without the name. API: `DELETE /api/auth/me`. The last administrator cannot delete themselves. |
+| Unsubscribe in emails | The app sends no emails. Telegram messages from the team end with "Send /stop to stop messages from us"; /stop and /unlink disconnect the chat. |
 
 ## Honest content
 
@@ -42,7 +42,7 @@ Last reviewed: 2 December 2026. Each item says what the site does and where.
 | Browser | Google Identity Services (`accounts.google.com/gsi/client`) | Loaded only on the sign-in and sign-up pages, and only when Google sign-in is configured. Disclosed in the Cookie Policy. |
 | Browser | Analytics, ads, chat widgets, session recorders | None. |
 | Server | express, helmet, express-rate-limit, zod, jose, bcryptjs, prisma, multer, pdf-parse, mammoth, gpt-tokenizer, openai | The `openai` SDK only talks to the configured AI provider (Groq and Cloudflare Workers AI). |
-| Server | Outgoing services | Groq, Cloudflare Workers AI, Meta WhatsApp (if configured), Google (sign-in verification). All listed in the Privacy Policy. |
+| Server | Outgoing services | Groq, Cloudflare Workers AI, Telegram (if configured), Google (sign-in verification). All listed in the Privacy Policy. |
 
 ## Licences
 

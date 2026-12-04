@@ -1,4 +1,4 @@
-import { Bot, LifeBuoy, Mail, MessageCircle, UserPlus } from 'lucide-react';
+import { Bot, LifeBuoy, Mail, Send, UserPlus } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -34,10 +34,10 @@ export function ContactPage() {
                 <strong>My requests</strong>
                 <span>Follow and reply to requests our team is handling.</span>
               </Link>
-              <Link to="/settings?tab=whatsapp" className="contact-option">
-                <MessageCircle size={20} aria-hidden="true" />
-                <strong>WhatsApp</strong>
-                <span>Link your number to ask the assistant and get replies on WhatsApp.</span>
+              <Link to="/settings?tab=telegram" className="contact-option">
+                <Send size={20} aria-hidden="true" />
+                <strong>Telegram</strong>
+                <span>Link your account to ask the assistant and get replies on Telegram.</span>
               </Link>
             </>
           ) : (

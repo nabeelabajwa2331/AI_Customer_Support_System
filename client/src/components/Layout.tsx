@@ -65,7 +65,7 @@ const PAGE_DESCRIPTIONS: Record<string, string> = {
   '/knowledge': 'Documents the assistant answers from',
   '/status': 'Known service problems',
   '/users': 'Accounts and roles',
-  '/settings': 'Profile, password, WhatsApp, theme, delete account',
+  '/settings': 'Profile, password, Telegram, theme, delete account',
   '/contact': 'Ways to reach a person, and FAQ',
 };
 

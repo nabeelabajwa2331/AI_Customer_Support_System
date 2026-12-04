@@ -53,15 +53,12 @@ services:
       # Optional: enables "Continue with Google".
       - key: GOOGLE_CLIENT_ID
         sync: false
-      # Optional: WhatsApp Cloud API (docs/DEPLOYMENT.md, section 6). Webhook URL:
-      #   https://<this-service>.onrender.com/api/whatsapp/webhook
-      - key: WHATSAPP_ACCESS_TOKEN
+      # Optional: Telegram bot (docs/DEPLOYMENT.md, section 6). Token from @BotFather;
+      # the secret is 24+ random letters/digits. Then run once:
+      #   npm run telegram -- webhook https://<this-service>.onrender.com
+      - key: TELEGRAM_BOT_TOKEN
         sync: false
-      - key: WHATSAPP_PHONE_NUMBER_ID
+      - key: TELEGRAM_WEBHOOK_SECRET
         sync: false
-      - key: WHATSAPP_APP_SECRET
-        sync: false
-      - key: WHATSAPP_VERIFY_TOKEN
-        sync: false
-      - key: WHATSAPP_BUSINESS_NUMBER
+      - key: TELEGRAM_BOT_USERNAME
         sync: false

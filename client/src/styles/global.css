@@ -1829,7 +1829,7 @@ input[aria-invalid='true'] {
   box-shadow: 0 6px 16px rgba(14, 143, 143, 0.3);
 }
 
-/* WhatsApp link code in Settings. */
+/* Telegram link code in Settings. */
 .link-code {
   display: flex;
   flex-direction: column;

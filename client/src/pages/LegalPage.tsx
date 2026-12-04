@@ -48,8 +48,8 @@ function PrivacyContent() {
           exchange.
         </li>
         <li>
-          <strong>WhatsApp:</strong> if you link WhatsApp in Settings, your WhatsApp phone number and the messages
-          you send to our WhatsApp number. Messages are delivered through Meta’s WhatsApp Business service.
+          <strong>Telegram:</strong> if you link Telegram in Settings, your Telegram chat ID and the messages you
+          send to our bot. Messages are delivered through Telegram’s Bot API.
         </li>
         <li>
           <strong>Campaign source (optional):</strong> if you allow optional cookies, the campaign parameters
@@ -85,7 +85,7 @@ function PrivacyContent() {
           text is sent to it.
         </li>
         <li>
-          <strong>Meta (WhatsApp)</strong> delivers WhatsApp messages, if you use WhatsApp.
+          <strong>Telegram</strong> delivers bot messages, if you use Telegram.
         </li>
         <li>
           <strong>Render</strong> hosts the server and database, and <strong>Vercel</strong> hosts the website.
@@ -112,8 +112,8 @@ function PrivacyContent() {
       <h2>Keeping and deleting information</h2>
       <p>
         Your account is kept until you delete it. You can delete it yourself at any time in{' '}
-        <strong>Settings → Security → Delete account</strong>. This removes your account, sessions, linked WhatsApp
-        number, orders, conversations and support requests immediately. Questions you asked stay in the statistics
+        <strong>Settings → Security → Delete account</strong>. This removes your account, sessions, linked Telegram
+        chat, orders, conversations and support requests immediately. Questions you asked stay in the statistics
         without your name. You can also ask an administrator to delete your account, or to tell you what information
         we hold about you.
       </p>
@@ -121,7 +121,7 @@ function PrivacyContent() {
       <h2>Your choices</h2>
       <ul>
         <li>Change your name and password in Settings.</li>
-        <li>Disconnect WhatsApp in Settings, or reply STOP on WhatsApp.</li>
+        <li>Disconnect Telegram in Settings, or send /stop to the bot.</li>
         <li>Change your cookie choice with “Cookie settings” at the bottom of any public page.</li>
       </ul>
 
@@ -212,12 +212,12 @@ function RefundContent() {
 
       <h2>This service</h2>
       <p>
-        Support Desk is free to use. We do not charge for accounts, questions, WhatsApp messages or support requests,
+        Support Desk is free to use. We do not charge for accounts, questions, Telegram messages or support requests,
         and there are no subscriptions, trials that turn into paid plans, or hidden fees. Because we never take
         payment, there is nothing to refund.
       </p>
       <p>
-        Standard messaging rates from your mobile network may apply when you use WhatsApp. These are charged by your
+        Your mobile network’s normal data charges may apply when you use Telegram. These are charged by your
         provider, not by us.
       </p>
 

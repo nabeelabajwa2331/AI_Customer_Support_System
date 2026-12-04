@@ -3,10 +3,10 @@ import {
   EyeOff,
   KeyRound,
   LogOut,
-  MessageCircle,
   Monitor,
   Moon,
   Palette,
+  Send,
   Sun,
   Trash2,
   UserRound,
@@ -28,14 +28,14 @@ import { ApiError, api } from '../lib/api';
 import { formatDate } from '../lib/format';
 import { useTheme } from '../theme/ThemeContext';
 import type { ThemePreference } from '../theme/ThemeContext';
-import type { WhatsAppLinkCode, WhatsAppLinkStatus } from '../types/api';
+import type { TelegramLinkCode, TelegramLinkStatus } from '../types/api';
 
-type Tab = 'profile' | 'security' | 'whatsapp' | 'appearance';
+type Tab = 'profile' | 'security' | 'telegram' | 'appearance';
 
 const TABS: Array<{ id: Tab; label: string; icon: LucideIcon }> = [
   { id: 'profile', label: 'Profile', icon: UserRound },
   { id: 'security', label: 'Security', icon: KeyRound },
-  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { id: 'telegram', label: 'Telegram', icon: Send },
   { id: 'appearance', label: 'Appearance', icon: Palette },
 ];
 
@@ -317,7 +317,7 @@ function DeleteAccountCard() {
       <div className="form-card-head">
         <h2>Delete account</h2>
         <p className="muted">
-          Permanently deletes your account, sessions, linked WhatsApp number, orders, conversations and support
+          Permanently deletes your account, sessions, linked Telegram chat, orders, conversations and support
           requests. Questions you asked stay in the statistics without your name. This cannot be undone.
         </p>
       </div>
@@ -354,23 +354,19 @@ function DeleteAccountCard() {
   );
 }
 
-function formatPhone(digits: string): string {
-  return `+${digits}`;
-}
-
-function WhatsAppTab() {
+function TelegramTab() {
   const toast = useToast();
-  const [status, setStatus] = useState<WhatsAppLinkStatus | null>(null);
+  const [status, setStatus] = useState<TelegramLinkStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [code, setCode] = useState<WhatsAppLinkCode | null>(null);
+  const [code, setCode] = useState<TelegramLinkCode | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function refresh() {
     try {
-      setStatus(await api.whatsappStatus());
+      setStatus(await api.telegramStatus());
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not load the WhatsApp status.');
+      setError(err instanceof ApiError ? err.message : 'Could not load the Telegram status.');
     }
   }
 
@@ -382,12 +378,12 @@ function WhatsAppTab() {
     if (!code || status?.linked) return;
     const timer = window.setInterval(() => {
       api
-        .whatsappStatus()
+        .telegramStatus()
         .then((next) => {
           setStatus(next);
           if (next.linked) {
             setCode(null);
-            toast.success('WhatsApp connected', 'You can now ask the assistant from WhatsApp.');
+            toast.success('Telegram connected', 'You can now ask the assistant from Telegram.');
           }
         })
         .catch(() => undefined);
@@ -398,7 +394,7 @@ function WhatsAppTab() {
   async function createCode() {
     setBusy(true);
     try {
-      setCode(await api.createWhatsAppLinkCode());
+      setCode(await api.createTelegramLinkCode());
     } catch (err) {
       toast.error('Could not create a code', err instanceof ApiError ? err.message : undefined);
     } finally {
@@ -409,8 +405,8 @@ function WhatsAppTab() {
   async function disconnect() {
     setBusy(true);
     try {
-      await api.unlinkWhatsApp();
-      toast.success('WhatsApp disconnected', 'The assistant can no longer see your orders there.');
+      await api.unlinkTelegram();
+      toast.success('Telegram disconnected', 'The assistant can no longer see your orders there.');
       await refresh();
     } catch (err) {
       toast.error('Could not disconnect', err instanceof ApiError ? err.message : undefined);
@@ -419,15 +415,15 @@ function WhatsAppTab() {
     }
   }
 
-  const target = code?.businessNumber ? formatPhone(code.businessNumber) : 'our WhatsApp number';
+  const botName = code?.botUsername ? `@${code.botUsername}` : 'our Telegram bot';
 
   return (
     <div className="settings-panel">
       <section className="card form-card">
         <div className="form-card-head">
-          <h2>WhatsApp</h2>
+          <h2>Telegram</h2>
           <p className="muted">
-            Ask the same assistant on WhatsApp, and get replies from the support team there.
+            Ask the same assistant on Telegram, and get replies from the support team there.
           </p>
         </div>
 
@@ -435,17 +431,15 @@ function WhatsAppTab() {
         {status === null && !error ? <Spinner /> : null}
 
         {status && !status.enabled ? (
-          <Alert tone="info">WhatsApp isn't set up on this server yet.</Alert>
+          <Alert tone="info">Telegram isn't set up on this server yet.</Alert>
         ) : null}
 
         {status?.enabled && status.linked ? (
           <>
-            <Alert tone="success">
-              Your account is connected to WhatsApp{status.linkedNumber ? ` (${status.linkedNumber})` : ''}.
-            </Alert>
+            <Alert tone="success">Your account is connected to Telegram.</Alert>
             <div className="form-actions start">
               <button type="button" className="button button-secondary" onClick={() => void disconnect()} disabled={busy}>
-                {busy ? <Spinner size="sm" /> : null} Disconnect WhatsApp
+                {busy ? <Spinner size="sm" /> : null} Disconnect Telegram
               </button>
             </div>
           </>
@@ -454,7 +448,7 @@ function WhatsAppTab() {
         {status?.enabled && !status.linked && !code ? (
           <div className="form-actions start">
             <button type="button" className="button button-primary" onClick={() => void createCode()} disabled={busy}>
-              {busy ? <Spinner size="sm" /> : <MessageCircle size={15} aria-hidden="true" />} Connect WhatsApp
+              {busy ? <Spinner size="sm" /> : <Send size={15} aria-hidden="true" />} Connect Telegram
             </button>
           </div>
         ) : null}
@@ -463,16 +457,16 @@ function WhatsAppTab() {
           <div className="link-code">
             {code.deepLink ? (
               <>
-                <p>Open WhatsApp and press Send. The message is already filled in.</p>
+                <p>Open the bot and press Start. Your account is linked automatically.</p>
                 <a className="button button-primary" href={code.deepLink} target="_blank" rel="noreferrer">
-                  <MessageCircle size={15} aria-hidden="true" /> Open WhatsApp
+                  <Send size={15} aria-hidden="true" /> Open in Telegram
                 </a>
-                <p className="muted small">Or send this message to {target} yourself:</p>
+                <p className="muted small">Or send this message to {botName} yourself:</p>
               </>
             ) : (
-              <p>Send this message to {target} from your WhatsApp:</p>
+              <p>Send this message to {botName}:</p>
             )}
-            <code className="link-code-value">{code.message}</code>
+            <code className="link-code-value">/link {code.code}</code>
             <p className="muted small">
               The code works once and expires at{' '}
               {new Date(code.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}.
@@ -558,7 +552,7 @@ export function SettingsPage() {
         <div role="tabpanel">
           {tab === 'profile' ? <ProfileTab /> : null}
           {tab === 'security' ? <SecurityTab /> : null}
-          {tab === 'whatsapp' ? <WhatsAppTab /> : null}
+          {tab === 'telegram' ? <TelegramTab /> : null}
           {tab === 'appearance' ? <AppearanceTab /> : null}
         </div>
       </div>

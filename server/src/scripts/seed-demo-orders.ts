@@ -118,7 +118,10 @@ async function uniqueOrderNumber(): Promise<string> {
 
 async function main() {
   const args = process.argv.slice(2);
-  const email = args.find((arg) => !arg.startsWith('--'))?.trim().toLowerCase();
+  const email = args
+    .find((arg) => !arg.startsWith('--'))
+    ?.trim()
+    .toLowerCase();
   const replace = args.includes('--replace');
 
   if (!email) {
@@ -141,7 +144,10 @@ async function main() {
 
   for (const demo of DEMO_ORDERS) {
     const orderNumber = await uniqueOrderNumber();
-    const totalCents = demo.items.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
+    const totalCents = demo.items.reduce(
+      (sum, item) => sum + item.quantity * item.unitPriceCents,
+      0,
+    );
 
     await prisma.order.create({
       data: {
