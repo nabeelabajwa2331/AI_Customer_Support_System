@@ -190,6 +190,78 @@ describe('public pages', () => {
   });
 });
 
+describe('order claim links', () => {
+  it('keeps the claim link through sign-in', async () => {
+    mockBackend(null);
+    renderAt('/claim-order?token=abc123');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    // "Create an account" carries the link on, so new customers come back to it too.
+    expect(screen.getByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/register');
+  });
+
+  it('adds the order for a signed-in customer and confirms it', async () => {
+    const fetchMock = mockBackend('CUSTOMER');
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) return json(200, session('CUSTOMER'));
+      if (url.endsWith('/orders/claim') && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ token: 'abc123' });
+        return json(200, { orderNumber: 'ORD-90001' });
+      }
+      return json(404, { code: 'NOT_FOUND', message: 'Not found' });
+    });
+    renderAt('/claim-order?token=abc123');
+
+    expect(await screen.findByRole('heading', { name: 'Order ORD-90001 is now on your account' })).toBeInTheDocument();
+  });
+
+  it('explains a used or invalid link', async () => {
+    const fetchMock = mockBackend('CUSTOMER');
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) return json(200, session('CUSTOMER'));
+      if (url.endsWith('/orders/claim')) {
+        return json(404, { code: 'CLAIM_LINK_INVALID', message: 'This link is not valid or has already been used.' });
+      }
+      return json(404, { code: 'NOT_FOUND', message: 'Not found' });
+    });
+    renderAt('/claim-order?token=used');
+
+    expect(await screen.findByText('This link is not valid or has already been used.')).toBeInTheDocument();
+  });
+});
+
+describe('integrations page', () => {
+  it('shows a new API key once, and only to administrators', async () => {
+    const fetchMock = mockBackend('ADMIN');
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) return json(200, session('ADMIN'));
+      if (url.endsWith('/admin/api-keys') && init?.method === 'POST') {
+        return json(201, {
+          apiKey: { id: 'k1', name: 'Shop', prefix: 'sdk_ABCDEFGH', key: 'sdk_ABCDEFGHsecret', createdAt: '', lastUsedAt: null, revokedAt: null },
+        });
+      }
+      if (url.endsWith('/admin/api-keys')) return json(200, { keys: [] });
+      return json(404, { code: 'NOT_FOUND', message: 'Not found' });
+    });
+    renderAt('/integrations');
+
+    await userEvent.type(await screen.findByLabelText('Key name'), 'Shop');
+    await userEvent.click(screen.getByRole('button', { name: /Create key/ }));
+
+    expect(await screen.findByText('sdk_ABCDEFGHsecret')).toBeInTheDocument();
+    expect(screen.getByText(/It will not be shown again/)).toBeInTheDocument();
+  });
+
+  it('is not available to customers', async () => {
+    mockBackend('CUSTOMER');
+    renderAt('/integrations');
+    expect(await screen.findByRole('heading', { name: /AI Assistant/ })).toBeInTheDocument();
+  });
+});
+
 describe('forms and search', () => {
   it('lets the user show and hide the password when signing in', async () => {
     mockBackend(null);

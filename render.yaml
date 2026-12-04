@@ -53,6 +53,9 @@ services:
       # Optional: enables "Continue with Google".
       - key: GOOGLE_CLIENT_ID
         sync: false
+      # Optional: website address for order claim links (defaults to the first CORS origin).
+      - key: APP_BASE_URL
+        sync: false
       # Optional: Telegram bot (docs/DEPLOYMENT.md, section 6). Token from @BotFather;
       # the secret is 24+ random letters/digits. Then run once:
       #   npm run telegram -- webhook https://<this-service>.onrender.com

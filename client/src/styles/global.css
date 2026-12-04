@@ -1829,6 +1829,33 @@ input[aria-invalid='true'] {
   box-shadow: 0 6px 16px rgba(14, 143, 143, 0.3);
 }
 
+/* Integrations page. */
+.code-block {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.api-key-value {
+  font-size: 14px;
+  letter-spacing: 0;
+  word-break: break-all;
+}
+
+.integration-notes {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.integration-notes li + li {
+  margin-top: 6px;
+}
+
 /* Telegram link code in Settings. */
 .link-code {
   display: flex;

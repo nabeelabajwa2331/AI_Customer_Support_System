@@ -6,6 +6,7 @@ import { authRouter } from './auth.routes.js';
 import { chatRouter } from './chat.routes.js';
 import { healthRouter } from './health.routes.js';
 import { statusRouter } from './status.routes.js';
+import { apiKeysRouter, integrationsRouter, ordersRouter } from './integrations.routes.js';
 import { telegramRouter } from './telegram.routes.js';
 import { ticketsRouter } from './tickets.routes.js';
 
@@ -19,3 +20,6 @@ apiRouter.use('/chat', chatRouter); // POST /api/chat
 apiRouter.use('/tickets', ticketsRouter); // /api/tickets/*
 apiRouter.use('/status', statusRouter); // /api/status, /api/status/incidents/*
 apiRouter.use('/telegram', telegramRouter); // /api/telegram/webhook, /api/telegram/link*
+apiRouter.use('/integrations', integrationsRouter); // POST /api/integrations/orders (API key)
+apiRouter.use('/admin/api-keys', apiKeysRouter); // admin key management
+apiRouter.use('/orders', ordersRouter); // POST /api/orders/claim

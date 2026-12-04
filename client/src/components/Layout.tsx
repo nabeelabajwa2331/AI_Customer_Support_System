@@ -11,6 +11,7 @@ import {
   Menu,
   MessageCircleQuestion,
   Moon,
+  Plug,
   Search,
   Settings,
   Sun,
@@ -48,7 +49,13 @@ const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
       { to: '/status', label: 'Service status', icon: Activity, roles: STAFF_ROLES },
     ],
   },
-  { title: 'Administration', items: [{ to: '/users', label: 'Users', icon: Users, roles: ['ADMIN'] }] },
+  {
+    title: 'Administration',
+    items: [
+      { to: '/users', label: 'Users', icon: Users, roles: ['ADMIN'] },
+      { to: '/integrations', label: 'Integrations', icon: Plug, roles: ['ADMIN'] },
+    ],
+  },
   {
     title: 'Account',
     items: [
@@ -65,6 +72,7 @@ const PAGE_DESCRIPTIONS: Record<string, string> = {
   '/knowledge': 'Documents the assistant answers from',
   '/status': 'Known service problems',
   '/users': 'Accounts and roles',
+  '/integrations': 'API keys for sending orders from your store',
   '/settings': 'Profile, password, Telegram, theme, delete account',
   '/contact': 'Ways to reach a person, and FAQ',
 };

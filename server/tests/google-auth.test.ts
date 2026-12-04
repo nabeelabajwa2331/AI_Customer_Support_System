@@ -84,6 +84,48 @@ describe('loginWithGoogle', () => {
     expect(await prisma.user.count()).toBe(1);
   });
 
+  it('on first Google sign-in to a password account, ends the old password and sessions', async () => {
+    // Sign-up does not verify emails, so this password may belong to someone else.
+    const squatter = await prisma.user.create({
+      data: {
+        name: 'Not Grace',
+        email: 'grace@example.com',
+        passwordHash: await hashPassword('SquatterPass123'),
+      },
+    });
+    await prisma.refreshToken.create({
+      data: { userId: squatter.id, tokenHash: 'a'.repeat(64), expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+
+    await loginWithGoogle(await googleToken(), keys);
+
+    const stored = await prisma.user.findUniqueOrThrow({ where: { id: squatter.id } });
+    expect(stored.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(await prisma.refreshToken.count({ where: { tokenHash: 'a'.repeat(64) } })).toBe(0);
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'grace@example.com', password: 'SquatterPass123' });
+    expect(res.status).toBe(401);
+  });
+
+  it('links waiting store orders once Google proves the email', async () => {
+    await prisma.order.create({
+      data: {
+        orderNumber: 'ORD-77001',
+        customerEmail: 'grace@example.com',
+        status: 'SHIPPED',
+        items: [],
+        totalCents: 100,
+        placedAt: new Date(),
+      },
+    });
+
+    const result = await loginWithGoogle(await googleToken(), keys);
+
+    const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: 'ORD-77001' } });
+    expect(order.userId).toBe(result.user.id);
+  });
+
   it('a Google-created account cannot be used with a guessed password', async () => {
     await loginWithGoogle(await googleToken(), keys);
 

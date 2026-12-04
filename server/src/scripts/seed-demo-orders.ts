@@ -131,7 +131,10 @@ async function main() {
     throw new Error('NODE_ENV is production. Pass --allow-production to seed demo data anyway.');
   }
 
-  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, name: true, email: true },
+  });
   if (!user) throw new Error(`No account with email ${email}. Register it first.`);
 
   if (replace) {
@@ -153,6 +156,7 @@ async function main() {
       data: {
         orderNumber,
         userId: user.id,
+        customerEmail: user.email,
         status: demo.status,
         items: demo.items,
         totalCents,

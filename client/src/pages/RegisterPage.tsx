@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../auth/AuthContext';
 import { Alert } from '../components/Feedback';
@@ -37,6 +37,8 @@ function validate(form: Form): Record<string, string> {
 export function RegisterPage() {
   const { user, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
+  // Where to continue after signing in, e.g. an order claim link.
+  const from = (useLocation().state as { from?: string } | null)?.from;
   // Boxes start unticked: consent must be an active choice.
   const [form, setForm] = useState<Form>({
     name: '',
@@ -59,7 +61,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       const signedIn = await signInWithGoogle(credential);
-      navigate(homePathFor(signedIn.role), { replace: true });
+      navigate(from ?? homePathFor(signedIn.role), { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Google sign-up failed. Please try again.');
     } finally {
@@ -86,7 +88,7 @@ export function RegisterPage() {
         ageConfirmed: true,
         ...(utm ? { utm } : {}),
       });
-      navigate('/login', { replace: true, state: { registered: true } });
+      navigate('/login', { replace: true, state: { registered: true, from } });
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 409

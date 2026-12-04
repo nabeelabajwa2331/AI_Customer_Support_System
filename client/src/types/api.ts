@@ -173,6 +173,16 @@ export interface UploadedDocument {
   version?: number;
 }
 
+export interface ApiKeySummary {
+  id: string;
+  name: string;
+  /** First characters of the key, e.g. "sdk_Ab3dE6gH". */
+  prefix: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+}
+
 export interface TelegramLinkStatus {
   enabled: boolean;
   botUsername: string | null;

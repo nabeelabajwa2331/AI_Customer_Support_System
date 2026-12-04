@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  ApiKeySummary,
   AuthTokens,
   ChatAnalytics,
   ChatAnswer,
@@ -280,6 +281,21 @@ export const api = {
       { method: 'PUT', body: form },
     ).then((b) => b.document);
   },
+
+  listApiKeys: () => request<{ keys: ApiKeySummary[] }>('/admin/api-keys').then((b) => b.keys),
+
+  /** The full key is in the response only this once. */
+  createApiKey: (name: string) =>
+    request<{ apiKey: ApiKeySummary & { key: string } }>('/admin/api-keys', {
+      method: 'POST',
+      body: { name },
+    }).then((b) => b.apiKey),
+
+  revokeApiKey: (id: string) =>
+    request(`/admin/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  claimOrder: (token: string) =>
+    request<{ orderNumber: string }>('/orders/claim', { method: 'POST', body: { token } }),
 
   telegramStatus: () => request<TelegramLinkStatus>('/telegram/link'),
 

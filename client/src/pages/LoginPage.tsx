@@ -135,7 +135,10 @@ export function LoginPage() {
         </p>
 
         <p className="auth-switch">
-          New customer? <Link to="/register">Create an account</Link>
+          New customer?{' '}
+          <Link to="/register" state={from ? { from } : undefined}>
+            Create an account
+          </Link>
         </p>
       </form>
     </AuthShell>

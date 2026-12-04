@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from '../lib/password.js';
 import { prisma } from '../lib/prisma.js';
 import { generateOpaqueToken, hashToken } from '../lib/tokens.js';
 import type { LoginInput, RegisterInput } from '../schemas/auth.schemas.js';
+import { linkOrdersForVerifiedEmail } from './integrations.service.js';
 
 export interface PublicUser {
   id: string;
@@ -206,7 +207,24 @@ export async function loginWithGoogle(
   const email = identity.email.trim().toLowerCase();
   const existing = await prisma.user.findUnique({ where: { email } });
 
-  if (existing) return issueTokens(existing);
+  if (existing) {
+    if (existing.emailVerifiedAt) return issueTokens(existing);
+    // First proof that this person owns the email. Sign-up does not verify
+    // emails, so whoever set the password may not be the owner: replace it and
+    // end its sessions before linking the store's orders to this account.
+    const [verified] = await prisma.$transaction([
+      prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          emailVerifiedAt: new Date(),
+          passwordHash: await hashPassword(generateOpaqueToken()),
+        },
+      }),
+      prisma.refreshToken.deleteMany({ where: { userId: existing.id } }),
+    ]);
+    await linkOrdersForVerifiedEmail(verified.id, email);
+    return issueTokens(verified);
+  }
 
   const user = await prisma.user.create({
     data: {
@@ -218,8 +236,10 @@ export async function loginWithGoogle(
       role: 'CUSTOMER',
       // The Google button is shown with the Terms and minimum-age notice.
       termsAcceptedAt: new Date(),
+      emailVerifiedAt: new Date(),
     },
   });
+  await linkOrdersForVerifiedEmail(user.id, email);
 
   return issueTokens(user);
 }

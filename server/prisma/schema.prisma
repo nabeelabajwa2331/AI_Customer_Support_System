@@ -33,6 +33,8 @@ model User {
   telegramChatId String?  @unique @map("telegram_chat_id") @db.VarChar(32)
   // When the user accepted the Terms and confirmed the minimum age.
   termsAcceptedAt DateTime? @map("terms_accepted_at")
+  // Set when the email is proven (Google sign-in). Only verified emails get store orders automatically.
+  emailVerifiedAt DateTime? @map("email_verified_at")
   // Campaign (utm_*) parameters at sign-up, stored only with the visitor's consent.
   signupSource Json? @map("signup_source")
   createdAt    DateTime @default(now()) @map("created_at")
@@ -49,6 +51,7 @@ model User {
   ticketMessages     TicketMessage[]
   serviceIncidents   ServiceIncident[]
   telegramLinkCodes  TelegramLinkCode[]
+  apiKeys            ApiKey[]
 
   @@index([role])
   @@map("users")
@@ -131,7 +134,12 @@ model Order {
   id             String      @id @default(uuid()) @db.Uuid
   // Customer-facing reference, e.g. "ORD-10234".
   orderNumber    String      @unique @map("order_number") @db.VarChar(40)
-  userId         String      @map("user_id") @db.Uuid
+  // Null until the order is linked to an account (verified email or claim link).
+  userId         String?     @map("user_id") @db.Uuid
+  // As sent by the store; lower-cased.
+  customerEmail  String?     @map("customer_email") @db.VarChar(255)
+  // SHA-256 of the one-time claim link token; cleared once claimed.
+  claimTokenHash String?     @unique @map("claim_token_hash") @db.Char(64)
   status         OrderStatus @default(PENDING)
   // [{ name, quantity, unitPriceCents }]
   items          Json
@@ -145,18 +153,37 @@ model Order {
   createdAt      DateTime    @default(now()) @map("created_at")
   updatedAt      DateTime    @updatedAt @map("updated_at")
 
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   refunds Refund[]
 
   @@index([userId, placedAt])
+  @@index([customerEmail])
   @@map("orders")
+}
+
+// Lets a store's own system send orders (POST /api/integrations/orders).
+// Only the SHA-256 hash of the key is stored; the key is shown once.
+model ApiKey {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(80)
+  // First characters, to recognise the key in the admin list.
+  prefix      String    @db.VarChar(12)
+  keyHash     String    @unique @map("key_hash") @db.Char(64)
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("api_keys")
 }
 
 model Refund {
   id           String       @id @default(uuid()) @db.Uuid
   orderId      String       @map("order_id") @db.Uuid
-  // Denormalised owner so ownership checks never depend on a join.
-  userId       String       @map("user_id") @db.Uuid
+  // Denormalised owner so ownership checks never depend on a join. Null while the order is unlinked.
+  userId       String?      @map("user_id") @db.Uuid
   status       RefundStatus @default(REQUESTED)
   amountCents  Int          @map("amount_cents")
   reason       String?      @db.VarChar(500)
@@ -169,7 +196,7 @@ model Refund {
   updatedAt    DateTime     @updatedAt @map("updated_at")
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([orderId])

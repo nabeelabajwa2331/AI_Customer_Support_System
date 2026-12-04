@@ -56,6 +56,14 @@ A WhatsApp channel (Meta Cloud API) was built and tested earlier but removed:
 Meta requires business verification before a WhatsApp account may send messages.
 It is in the Git history (commit `be71479`) if it is needed later.
 
+## Orders from the store's own system
+
+Admins create an API key under **Integrations**. The store's system then sends
+new and changed orders to `POST /api/integrations/orders`. Orders are linked
+automatically only to accounts with a confirmed email (Google sign-in). Other
+customers add an order with the one-time claim link returned for it. See
+`docs/ORDERS_API.md`.
+
 ## Conversation context
 
 Follow-up questions are understood in the context of the same conversation:

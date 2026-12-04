@@ -9,7 +9,9 @@ import { CookieBanner } from './components/CookieBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EmptyState } from './components/Feedback';
 import { captureUtm } from './lib/utm';
+import { ClaimOrderPage } from './pages/ClaimOrderPage';
 import { ContactPage } from './pages/ContactPage';
+import { IntegrationsPage } from './pages/IntegrationsPage';
 import { Layout } from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import { AssistantPage } from './pages/AssistantPage';
@@ -71,6 +73,15 @@ export function AppRoutes() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="tickets" element={<TicketsPage />} />
         <Route path="tickets/:id" element={<TicketDetailPage />} />
+        <Route path="claim-order" element={<ClaimOrderPage />} />
+        <Route
+          path="integrations"
+          element={
+            <RequireAuth roles={['ADMIN']}>
+              <IntegrationsPage />
+            </RequireAuth>
+          }
+        />
         <Route
           path="overview"
           element={

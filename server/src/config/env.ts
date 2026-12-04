@@ -110,6 +110,17 @@ const envSchema = z
     CHAT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(10),
     UPLOAD_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(10_000).default(20),
 
+    // The website's address, used in order claim links. Defaults to the first CORS origin.
+    APP_BASE_URL: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .trim()
+        .url('APP_BASE_URL must be a URL like https://support.example.com')
+        .transform((value) => value.replace(/\/+$/, ''))
+        .optional(),
+    ),
+
     GOOGLE_CLIENT_ID: z.preprocess(
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       z
@@ -234,6 +245,7 @@ export interface AppConfig {
   readonly chatRateLimitPerMinute: number;
   readonly uploadRateLimitPerHour: number;
   readonly googleClientId: string | null;
+  readonly appBaseUrl: string | null;
   readonly telegram: TelegramConfig;
   readonly authSecret: string;
   readonly jwtExpiresIn: string;
@@ -275,6 +287,7 @@ export const config: AppConfig = Object.freeze({
   chatRateLimitPerMinute: env.CHAT_RATE_LIMIT_PER_MINUTE,
   uploadRateLimitPerHour: env.UPLOAD_RATE_LIMIT_PER_HOUR,
   googleClientId: env.GOOGLE_CLIENT_ID ?? null,
+  appBaseUrl: env.APP_BASE_URL ?? null,
   telegram: Object.freeze({
     botToken: env.TELEGRAM_BOT_TOKEN ?? null,
     webhookSecret: env.TELEGRAM_WEBHOOK_SECRET ?? null,

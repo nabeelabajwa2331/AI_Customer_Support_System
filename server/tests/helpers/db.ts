@@ -10,6 +10,7 @@ export async function resetDatabase(): Promise<void> {
   await prisma.order.deleteMany();
   await prisma.serviceIncident.deleteMany();
   await prisma.telegramLinkCode.deleteMany();
+  await prisma.apiKey.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.user.deleteMany();
 }

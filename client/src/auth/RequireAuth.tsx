@@ -23,7 +23,8 @@ export function RequireAuth({ children, roles }: RequireAuthProps) {
     );
   }
 
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // Keep the query string, e.g. the token of an order claim link.
+  if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
 
   if (roles && !roles.includes(user.role)) return <Navigate to="/assistant" replace />;
 
