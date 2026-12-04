@@ -62,7 +62,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof multer.MulterError) {
     const message =
       err.code === 'LIMIT_FILE_SIZE'
-        ? 'File exceeds the 10 MB upload limit'
+        ? 'The file is too large (documents up to 10 MB, order CSV files up to 2 MB)'
         : err.code === 'LIMIT_FILE_COUNT'
           ? 'Only one file can be uploaded at a time'
           : 'File upload failed';

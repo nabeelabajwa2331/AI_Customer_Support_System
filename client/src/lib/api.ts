@@ -1,6 +1,7 @@
 import type {
   AdminUser,
   ApiKeySummary,
+  OrderSyncResult,
   AuthTokens,
   ChatAnalytics,
   ChatAnswer,
@@ -280,6 +281,16 @@ export const api = {
       `/knowledge/documents/${encodeURIComponent(id)}/file`,
       { method: 'PUT', body: form },
     ).then((b) => b.document);
+  },
+
+  /** Nothing is saved if any row is invalid; the error's details list the rows. */
+  importOrdersCsv: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<{ results: OrderSyncResult[] }>('/admin/orders/import', {
+      method: 'POST',
+      body: form,
+    }).then((b) => b.results);
   },
 
   listApiKeys: () => request<{ keys: ApiKeySummary[] }>('/admin/api-keys').then((b) => b.keys),

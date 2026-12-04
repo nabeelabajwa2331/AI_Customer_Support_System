@@ -1,5 +1,6 @@
 import { Router, type Request, type RequestHandler } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import multer from 'multer';
 
 import { isTest } from '../config/env.js';
 import { AppError, validationFailedFromZod } from '../lib/errors.js';
@@ -21,6 +22,7 @@ import {
   revokeApiKey,
   syncOrders,
 } from '../services/integrations.service.js';
+import { importOrdersCsv } from '../services/orders-import.service.js';
 
 /** For the store's systems: authenticated with an API key, not a user session. */
 export const integrationsRouter = Router();
@@ -31,7 +33,7 @@ const keyRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => isTest,
-  keyGenerator: (req) => req.get('authorization') ?? req.ip ?? '',
+  keyGenerator: (req) => req.get('authorization') ?? ipKeyGenerator(req.ip ?? ''),
   handler: (_req, res) => {
     res.status(429).json({ success: false, code: 'RATE_LIMITED', message: 'Too many requests.' });
   },
@@ -78,6 +80,34 @@ apiKeysRouter.delete('/:id', async (req: Request, res) => {
   await revokeApiKey(parsed.data.id);
   res.status(200).json({ success: true });
 });
+
+const csvUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    if (!file.originalname.toLowerCase().endsWith('.csv')) {
+      callback(new AppError(400, 'CSV_ONLY', 'Upload a .csv file.'));
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+/** Admin upload of orders as a CSV file. */
+export const ordersImportRouter = Router();
+
+ordersImportRouter.post(
+  '/',
+  authenticate,
+  authorize('ADMIN'),
+  csvUpload.single('file'),
+  async (req, res) => {
+    if (!req.file)
+      throw new AppError(400, 'CSV_MISSING', 'Choose a CSV file using the "file" field.');
+    const results = await importOrdersCsv(req.file.buffer.toString('utf8'));
+    res.status(200).json({ success: true, results });
+  },
+);
 
 /** A signed-in customer attaches an order with the store's claim link. */
 export const ordersRouter = Router();

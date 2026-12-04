@@ -84,6 +84,27 @@ The first time someone signs in with Google to an account that was created with
 a password, the old password and sessions are ended, because whoever set them
 may not own the email.
 
+## Without a developer: upload a CSV file
+
+**Integrations → Upload orders from a CSV file.** Click **Download template**, fill
+it in (Excel, Google Sheets: *File → Download → CSV*), and upload it. A ready
+example is `docs/sample-orders.csv`.
+
+- One row per **item**. Rows with the same `order_number` make one order; the
+  order details (email, status, dates, total) are read from its first row.
+- Required columns: `order_number`, `customer_email`, `status`, `placed_at`, `total`.
+  Optional: `currency`, `tracking_number`, `shipped_at`, `delivered_at`,
+  `cancelled_at`, `item_name`, `quantity`, `unit_price`, `refund_status`,
+  `refund_amount`, `refund_reason`, `refund_requested_at`.
+- Amounts are normal money values (`4500.00`), not cents. Dates as `YYYY-MM-DD`.
+- Column names may use spaces and any case (`Order Number`). Semicolon-separated
+  files from Excel work too.
+- Up to 2 MB and 500 orders per file. Uploading an order number again updates it.
+- The whole file is checked first. If any row is wrong, **nothing** is imported
+  and the page lists the problem rows.
+- After an upload, **Download results with claim links** gives a CSV with each
+  new order's claim link, to send to the customer.
+
 ## Configuration
 
 `APP_BASE_URL` (optional) is the website address used in claim links, e.g.

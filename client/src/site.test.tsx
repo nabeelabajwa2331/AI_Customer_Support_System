@@ -255,6 +255,32 @@ describe('integrations page', () => {
     expect(screen.getByText(/It will not be shown again/)).toBeInTheDocument();
   });
 
+  it('uploads a CSV and lists the problem rows when it is rejected', async () => {
+    const fetchMock = mockBackend('ADMIN');
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) return json(200, session('ADMIN'));
+      if (url.endsWith('/admin/orders/import') && init?.method === 'POST') {
+        expect(init.body).toBeInstanceOf(FormData);
+        return json(400, {
+          code: 'CSV_INVALID',
+          message: 'The file has 1 problem(s). Nothing was imported.',
+          details: [{ row: 3, message: 'customerEmail: customerEmail must be an email' }],
+        });
+      }
+      if (url.endsWith('/admin/api-keys')) return json(200, { keys: [] });
+      return json(404, { code: 'NOT_FOUND', message: 'Not found' });
+    });
+    renderAt('/integrations');
+
+    const file = new File(['order_number\n'], 'orders.csv', { type: 'text/csv' });
+    await userEvent.upload(await screen.findByLabelText(/CSV file/), file);
+    await userEvent.click(screen.getByRole('button', { name: /Upload orders/ }));
+
+    expect(await screen.findByText(/Nothing was imported/)).toBeInTheDocument();
+    expect(screen.getByText('Row 3: customerEmail: customerEmail must be an email')).toBeInTheDocument();
+  });
+
   it('is not available to customers', async () => {
     mockBackend('CUSTOMER');
     renderAt('/integrations');

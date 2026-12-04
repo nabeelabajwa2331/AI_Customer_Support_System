@@ -1,0 +1,5 @@
+order_number,customer_email,status,placed_at,total,currency,tracking_number,shipped_at,delivered_at,cancelled_at,item_name,quantity,unit_price,refund_status,refund_amount,refund_reason,refund_requested_at
+ORD-20001,ayesha@example.com,SHIPPED,2026-12-01,6500.00,PKR,TRK-55120,2026-12-02,,,Desk Lamp,1,4500.00,,,,
+ORD-20001,,,,,,,,,,USB Cable,2,1000.00,,,,
+ORD-20002,bilal@example.com,DELIVERED,2026-11-20,3200.00,PKR,TRK-55001,2026-11-21,2026-11-24,,Wireless Mouse,1,3200.00,REQUESTED,3200.00,Stopped working after two days,2026-11-28
+ORD-20003,sara@example.com,CANCELLED,2026-11-25,1800.00,PKR,,,,2026-11-25,Notebook Set,3,600.00,,,,

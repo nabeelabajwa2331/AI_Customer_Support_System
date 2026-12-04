@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Alert, EmptyState } from '../components/Feedback';
+import { OrdersCsvImport } from '../components/OrdersCsvImport';
 import { PageHeader } from '../components/PageHeader';
 import { Spinner } from '../components/Spinner';
 import { useToast } from '../components/Toast';
@@ -105,7 +106,7 @@ export function IntegrationsPage() {
     <div className="page">
       <PageHeader
         title="Integrations"
-        description="Let your store's system send orders here automatically, so the assistant can answer customers about them."
+        description="Bring your store's orders in, by CSV upload or automatically, so the assistant can answer customers about them."
       />
 
       <form className="card form-card" onSubmit={create}>
@@ -208,10 +209,12 @@ export function IntegrationsPage() {
         ) : null}
       </section>
 
+      <OrdersCsvImport />
+
       <section className="card form-card">
         <div className="form-card-head">
           <h2>
-            <Plug size={16} aria-hidden="true" /> Sending orders
+            <Plug size={16} aria-hidden="true" /> Sending orders automatically (for developers)
           </h2>
           <p className="muted">
             Your store's system sends each new order, and every change to it (shipped, delivered, refund decided),

@@ -183,6 +183,14 @@ export interface ApiKeySummary {
   revokedAt: string | null;
 }
 
+export interface OrderSyncResult {
+  orderNumber: string;
+  status: 'created' | 'updated';
+  linked: boolean;
+  /** For new orders not yet on an account; send it to the customer. */
+  claimUrl?: string;
+}
+
 export interface TelegramLinkStatus {
   enabled: boolean;
   botUsername: string | null;
